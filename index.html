@@ -75,7 +75,6 @@ p{margin:0;color:var(--muted)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .small{font-size:14px;color:var(--faint)}
 .warn{color:var(--amber);font-size:15px}
-.past{display:flex;flex-wrap:wrap;gap:8px}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .chips .chip{overflow-wrap:anywhere}.chip small{font:600 13px/1 Inter,sans-serif;opacity:.75;letter-spacing:0;margin-left:4px}
 textarea.inp{font:inherit;font-size:18px;color:inherit;resize:vertical;display:block}
@@ -162,10 +161,10 @@ const PAPER='#fbfaf5';
 const KEY='xmas-games-v1',$=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fresh=()=>({screen:'home',players:[],nid:1,packs:{everyday:true,cheeky:true,festive:new Date().getMonth()===11},sound:true,used:[],
- dSecs:60,dLaps:1,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,past:[],fSecs:90,fRounds:4,f:null});
+ dSecs:60,dLaps:1,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
 let S=fresh(),dl=null,pic=null;
 const ALONE=!window.claude; /* true on GitHub Pages, false inside Claude */
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(S.past.length){S.past.shift();save()}}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const name=id=>S.players.find(p=>p.id===id)?.name||S.ch?.names?.[id]||'Someone';
 const ico=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const X=ico('<path d="M6 6l12 12M18 6L6 18"/>'),UP=ico('<path d="M6 15l6-6 6 6"/>');
@@ -270,7 +269,7 @@ function ready(){const c=S.ch;if(c.i<0)return go('prompt');go(c.i%2?'guess':'dra
 function setPrompt(p){const c=S.ch;c.prompt=p;c.i=0;c.draft=[];c.left=0;go(c.order[0]===c.starter?'draw':'hand')}
 function finish(v){
   stopT();const c=S.ch;c.steps.push({k:c.i%2?'g':'d',by:who(),v});c.draft=[];c.text='';c.left=0;c.i++;
-  if(c.i>=c.order.length){c.at=0;S.past.push({names:c.names,starter:c.starter,prompt:c.prompt,steps:c.steps});if(S.past.length>10)S.past.shift();go('gather')}
+  if(c.i>=c.order.length){c.at=0;go('gather')}
   else go('hand');
 }
 let tool={c:INK[0][0],w:12,e:false},penSeen=false,penOnly=true,flush=null;
@@ -362,7 +361,7 @@ dset:()=>{const n=S.players.length,t=turnsFor();
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
  <button class="btn" data-a="dstart" ${n<3?'disabled':''}>Start chain</button>
  ${n<3?'<p class="warn">Add at least three players.</p>':`<p class="small">${esc(S.players[S.starter%n].name)} goes first. ${t} turns, ending on a ${t%2?'drawing':'description'}.${S.dSecs?` About ${Math.ceil(t*(S.dSecs+15)/60)} minutes if everyone uses their full time.`:''}</p>`}
- ${S.past.length?`<div class="fld"><b>Replay a chain</b><div class="past">${S.past.map((p,i)=>`<button class="btn sec sm" data-a="replay" data-v="${i}">${esc(p.prompt)}</button>`).join('')}</div></div>`:''}</div></div>`},
+</div></div>`},
 hand:()=>{const n=name(who());return `${bar('Pass the Pencil',1)}<div class="mid"><p>${S.ch.i<0?'First up':'No peeking. Pass the iPad to'}</p><h1 tabindex="-1" class="gt">${esc(n)}</h1><p>${S.ch.i<0?'You’ll see a secret prompt. Keep it to yourself.':S.ch.i%2?'You’re describing a drawing.':'You’re drawing.'}${S.ch.i>=0&&S.dSecs?' The clock starts when you tap.':''}</p><button class="btn" data-a="ready">I’m ${esc(n)}</button></div>`},
 prompt:()=>`${bar('Your secret prompt',1)}<div class="mid"><h1 tabindex="-1">${esc(S.ch.prompt)}</h1><div class="foot"><button class="btn" data-a="useprompt">Draw this</button><button class="btn sec" data-a="reprompt">Another one</button></div></div>`,
 draw:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, draw this. No letters or numbers.</p><h1 tabindex="-1">${esc(seen())}</h1></div>${timerHTML()}</div>${barHTML()}
@@ -372,7 +371,7 @@ guess:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, it’s you
 <div class="guess"><form class="add" data-f="guess"><input class="inp" id="gs" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="What’s going on here?" aria-label="Your description" value="${esc(S.ch.text||'')}"><button class="btn sm" style="min-height:54px">Done</button></form><canvas class="pic" id="pc" role="img" aria-label="The drawing to describe"></canvas></div>`,
 gather:()=>`${bar('Chain complete')}<div class="mid"><p>Prop the iPad up where everyone can see</p><h1 tabindex="-1" class="gt">Gather round</h1><button class="btn" data-a="reveal">Start the reveal</button></div>`,
 reveal:()=>{const c=S.ch,i=c.at,s=c.steps[i-1];return `${bar(`${i+1} of ${c.steps.length+1}`)}<div class="mid" style="gap:14px"><p>${i?`${esc(name(s.by))} ${s.k==='d'?'drew this':'described it as'}`:`${esc(name(c.starter))} was given`}</p>${s&&s.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic" id="pc" role="img" aria-label="Drawing"></canvas>':`<h1 tabindex="-1" class="quote">${esc(i?s.v:c.prompt)}</h1>`}<div class="foot">${i?'<button class="btn sec" data-a="rprev">Back</button>':''}<button class="btn" data-a="rnext">${i<c.steps.length?'Next':'Finish'}</button></div></div>`},
-dend:()=>{const c=S.ch,z=c.steps[c.steps.length-1];return `${bar('Pass the Pencil')}<div class="mid"><div class="vs"><p>It started as</p><div class="quote">${esc(c.prompt)}</div></div><div class="vs"><p>It ended as</p>${z.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic end" id="pc" role="img" aria-label="The final drawing"></canvas>':`<h1 tabindex="-1" class="quote gt">${esc(z.v)}</h1>`}</div><div class="foot"><button class="btn" data-a="dstart" ${S.players.length<3?'disabled':''}>Next chain</button><button class="btn sec" data-a="savepic" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button><button class="btn sec" data-a="reveal">Watch again</button></div></div>`},
+dend:()=>{const c=S.ch,z=c.steps[c.steps.length-1];return `${bar('Pass the Pencil')}<div class="mid"><div class="vs"><p>It started as</p><div class="quote">${esc(c.prompt)}</div></div><div class="vs"><p>It ended as</p>${z.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic end" id="pc" role="img" aria-label="The final drawing"></canvas>':`<h1 tabindex="-1" class="quote gt">${esc(z.v)}</h1>`}</div><div class="foot"><button class="btn" data-a="dstart" ${S.players.length<3?'disabled':''}>Next chain</button><button class="btn sec" data-a="savepic" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button></div></div>`},
 fset:()=>{const n=S.players.length;return `${bar('Four Ways')}<div class="setup"><div class="col">${rosterHTML()}<p class="small">Everyone needs a pen and paper. Answers stay secret until the clock stops.</p></div><div class="col">
 <div class="fld"><b>Seconds to write</b>${seg3('fSecs',[[60,60],[90,90],[120,120],[0,'No limit']],S.fSecs)}</div><div class="fld"><b>Rounds</b>${seg3('fRounds',[[2,2],[4,4],[6,6],[8,8]],S.fRounds)}</div>${packsHTML()}
 <button class="btn" data-a="fstart" ${n<3?'disabled':''}>Start game</button>${n<3?'<p class="warn">Add at least three players.</p>':''}</div></div>`},
@@ -416,7 +415,6 @@ lcopy:async()=>{const l=curL();if(!l.items.length)return toast('There’s nothin
 ldel:()=>ask('Delete this list?',`“${curL().name}” and its ${curL().items.length} prompts will be gone for good.`,'Delete',()=>{const id=S.lid;delete dOn()[id];S.lid='personal';S.screen='lists';change({id,del:1});go('lists')},'Keep it'),
 dstart:newChain,ready,useprompt:()=>setPrompt(S.ch.prompt),reprompt:()=>{S.ch.prompt=pickDraw();save();render()},
 reveal:()=>{S.ch.at=0;go('reveal')},rprev:()=>{S.ch.at--;go('reveal')},rnext:()=>{if(S.ch.at<S.ch.steps.length){S.ch.at++;go('reveal')}else go('dend')},
-replay:v=>{S.ch={...S.past[+v],at:0};go('reveal')},
 savepic:async()=>{const b=$('#sp');b.disabled=true;const filename='pass-the-pencil-'+S.ch.prompt.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)+'.png';
   try{const data=pic||await picture(S.ch);
     if(dl){await dl.save({filename,data});toast('Picture saved.')}
@@ -446,7 +444,7 @@ app.addEventListener('submit',e=>{e.preventDefault();wakeAudio();const f=e.targe
 /* ---------- start-up: a reload mid-turn goes back to the handover, so nothing leaks ---------- */
 function boot(d){
   let o=d&&d.players?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
-  if(o&&Array.isArray(o.players))S={...fresh(),...o};
+  if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past}
   if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';
   if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f))S.screen='home';
   render();
