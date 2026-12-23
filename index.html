@@ -408,7 +408,7 @@ home:()=>`${LIGHTS}<h1 tabindex="-1">Games <span class="gt">night</span></h1>
 <section class="game">${ART2}<h2>Four Ways</h2><p>One category, four answers on paper. Follow the crowd, then lose it.</p><button class="btn" data-a="go" data-v="fset">Play</button></section></div>`,
 dset:()=>{const n=S.players.length,t=turnsFor();
  return `${bar('Pass the Pencil')}<div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
- <div class="fld"><b>Seconds per turn</b>${seg3('dSecs',[[30,30],[45,45],[60,60],[90,90],[0,'No limit']],S.dSecs)}</div>
+ <div class="fld"><b>Seconds per turn</b>${seg3('dSecs',[[45,45],[60,60],[90,90],[120,120],[0,'No limit']],S.dSecs)}</div>
  <div class="fld"><b>Prompts going round at once</b>${seg3('dN',[1,2,3,4,5,6].map(x=>[x,x]),S.dN)}<span class="small">They’re shuffled together, and nobody gets the same one twice.</span></div>
  <div class="fld"><b>Prompt categories</b><div class="chips" id="dpk">${dChips()}</div><button class="btn sec sm" data-a="go" data-v="lists">Edit your lists</button></div>
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
@@ -496,7 +496,7 @@ app.addEventListener('submit',e=>{e.preventDefault();wakeAudio();const f=e.targe
 /* ---------- start-up: a reload mid-turn goes back to the handover, so nothing leaks ---------- */
 function boot(d){
   let o=d&&d.players?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
-  if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past}
+  if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past;if(S.dSecs===30)S.dSecs=45}
   if(S.ch&&!S.ch.chains){S.ch=null;S.screen='dset'}
   if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';
   if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f))S.screen='home';
