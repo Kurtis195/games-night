@@ -175,7 +175,7 @@ const PAPER='#fbfaf5';
 const KEY='xmas-games-v1',$=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fresh=()=>({screen:'home',players:[],nid:1,packs:{everyday:true,cheeky:true,festive:new Date().getMonth()===11},sound:true,used:[],
- dSecs:60,dLaps:1,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
+ dSecs:60,dN:3,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
 let S=fresh(),dl=null,pic=null;
 const ALONE=!window.claude; /* true on GitHub Pages, false inside Claude */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -199,7 +199,7 @@ const dOn=()=>S.dPacks||(S.dPacks={...S.packs,personal:true});
 const pools=()=>{const on=dOn();return[...PACKS.map(p=>[p[0],DRAW[p[0]]]),...lists().map(l=>[l.id,l.items.map(i=>i.t)])].filter(p=>on[p[0]]&&p[1].length)};
 /* every selected category gets an equal chance, so a short personal list still turns up */
 function pickDraw(){
-  const all=pools();if(!all.length)return S.ch?.prompt||'A surprise';
+  const all=pools();if(!all.length)return 'A surprise';
   const un=()=>all.map(p=>p[1].filter(x=>!S.used.includes(x))).filter(p=>p.length);
   let c=un();if(!c.length){const f=new Set(all.flatMap(p=>p[1]));S.used=S.used.filter(x=>!f.has(x));c=un()}
   const p=c[Math.floor(Math.random()*c.length)],x=p[Math.floor(Math.random()*p.length)];S.used.push(x);return x;
@@ -268,23 +268,41 @@ function show(cv,ops,anim){
 }
 
 /* ---------- Pass the Pencil ---------- */
-const turnsFor=()=>S.players.length*S.dLaps;
-function newChain(){
+/* Several prompts travel at once. The iPad goes round the table in seating order, and each turn is given
+   one of the prompts. Every player meets every prompt exactly once, so nobody sees the same one twice. */
+const turnsFor=()=>S.players.length*S.dN;
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function makePlan(n,k){
+  /* g[player] lists the prompts in the order that player meets them, one per trip round the table */
+  const flat=g=>{const o=[];for(let l=0;l<k;l++)for(let p=0;p<n;p++)o.push(g[p][l]);return o};
+  const cost=g=>{const o=flat(g),len=Array(k).fill(0),draws=Array(n).fill(0),opens=Array(n).fill(0),last=Array(n).fill(-1);let c=0;
+    o.forEach((x,t)=>{const p=t%n,d=len[x]%2===0;if(t&&o[t-1]===x)c+=6;if(!len[x])opens[p]++;if(d)draws[p]++;if(last[p]===+d)c+=1;last[p]=+d;len[x]++});
+    draws.forEach(d=>{const u=Math.abs(2*d-k);if(u>1)c+=5*u});opens.forEach(x=>{c+=4*Math.max(0,x-Math.ceil(k/n))});return c};
+  let best=null,bc=1e9;
+  for(let a=0;a<6;a++){
+    const g=Array.from({length:n},()=>mix([...Array(k).keys()]));let c=cost(g);
+    for(let s=0;s<4000&&c&&k>1;s++){const p=g[Math.floor(Math.random()*n)],i=Math.floor(Math.random()*k),j=Math.floor(Math.random()*k);if(i===j)continue;
+      [p[i],p[j]]=[p[j],p[i]];const q=cost(g);if(q<=c)c=q;else[p[i],p[j]]=[p[j],p[i]]}
+    if(c<bc){bc=c;best=flat(g)}
+  }
+  return best;
+}
+function newGame(){
   if(!pools().length)return toast('Pick at least one category that has prompts in it.');
-  const n=S.players.length,st=S.screen==='dend'&&S.ch?.sig===S.players.map(p=>p.id).join()?S.starter%n:Math.floor(Math.random()*n),order=[];
-  for(let i=0;i<turnsFor();i++)order.push(S.players[(st+i)%n].id);
-  const names={};S.players.forEach(p=>names[p.id]=p.name);
-  S.ch={names,sig:S.players.map(p=>p.id).join(),starter:order[0],order,prompt:pickDraw(),i:-1,steps:[],draft:[],left:0,at:0};
+  const n=S.players.length,sig=S.players.map(p=>p.id).join(),st=S.screen==='dend'&&S.ch?.sig===sig?S.starter%n:Math.floor(Math.random()*n);
+  const plan=makePlan(n,S.dN),order=plan.map((_,t)=>S.players[(st+t)%n].id),names={};S.players.forEach(p=>names[p.id]=p.name);
+  S.ch={names,sig,order,plan,i:0,chains:Array.from({length:S.dN},()=>({prompt:pickDraw(),ok:false,steps:[]})),draft:[],text:'',left:0,rc:0,at:0};
   S.starter=(st+1)%n;go('hand');
 }
-const who=()=>S.ch.i<0?S.ch.starter:S.ch.order[S.ch.i];
-const seen=()=>S.ch.steps.length?S.ch.steps[S.ch.steps.length-1].v:S.ch.prompt;
-function ready(){const c=S.ch;if(c.i<0)return go('prompt');go(c.i%2?'guess':'draw')}
-function setPrompt(p){const c=S.ch;c.prompt=p;c.i=0;c.draft=[];c.left=0;go(c.order[0]===c.starter?'draw':'hand')}
+const who=()=>S.ch.order[S.ch.i];
+const cur=()=>S.ch.chains[S.ch.plan[S.ch.i]];   /* the prompt being played */
+const rev=()=>S.ch.chains[S.ch.rc];             /* the prompt being revealed */
+const seen=()=>{const c=cur();return c.steps.length?c.steps[c.steps.length-1].v:c.prompt};
+const describing=()=>cur().steps.length%2===1;
+function ready(){const c=cur();if(!c.steps.length&&!c.ok)return go('prompt');go(describing()?'guess':'draw')}
 function finish(v){
-  stopT();const c=S.ch;c.steps.push({k:c.i%2?'g':'d',by:who(),v});c.draft=[];c.text='';c.left=0;c.i++;
-  if(c.i>=c.order.length){c.at=0;go('gather')}
-  else go('hand');
+  stopT();const g=S.ch;cur().steps.push({k:describing()?'g':'d',by:who(),v});g.draft=[];g.text='';g.left=0;g.i++;
+  if(g.i>=g.order.length){g.rc=0;g.at=0;go('gather')}else go('hand');
 }
 let tool={c:INK[0][0],w:12,e:false},penSeen=false,penOnly=true,flush=null;
 function bindDraw(){
@@ -292,7 +310,7 @@ function bindDraw(){
   const redraw=()=>{ctx=fit(cv);paintAll(ctx,c.draft);if(cur)ink(ctx,cur)};redraw();
   const ro=new ResizeObserver(()=>{if(!cv.isConnected){ro.disconnect();return}redraw()});ro.observe(cv);
   const pt=e=>{const r=cv.getBoundingClientRect(),pr=e.pointerType==='pen'&&e.pressure>0?35+125*e.pressure:100;return[Math.round((e.clientX-r.left)/r.width*VW),Math.round((e.clientY-r.top)/r.height*VH),Math.round(cur?.e?100:pr)]};
-  const add=e=>{const q=pt(e),p=cur.p,n=p.length;if(n&&Math.hypot(q[0]-p[n-3],q[1]-p[n-2])<2)return;p.push(...q);seg(ctx,cur,p.length/3-1)};
+  const add=e=>{const q=pt(e),p=cur.p,n=p.length;if(n&&Math.hypot(q[0]-p[n-3],q[1]-p[n-2])<3)return;p.push(...q);seg(ctx,cur,p.length/3-1)};
   const end=()=>{if(!cur)return;tail(ctx,cur);c.draft.push(cur);cur=null;pid=null;c.left=T?T.left:0;save();acts()};
   flush=end;
   cv.addEventListener('pointerdown',e=>{
@@ -324,7 +342,7 @@ const barHTML=()=>S.dSecs?'<div class="tb"><i id="ti"></i></div>':'';
 /* ---------- picture export ---------- */
 function wrap(c,t,w){const o=[];let l='';for(let word of t.split(/\s+/)){while(c.measureText(word).width>w&&word.length>1){let k=word.length-1;while(k>1&&c.measureText(word.slice(0,k)).width>w)k--;if(l){o.push(l);l=''}o.push(word.slice(0,k));word=word.slice(k)}const n=l?l+' '+word:word;if(c.measureText(n).width>w&&l){o.push(l);l=word}else l=n}if(l)o.push(l);return o}
 async function picture(ch){
-  const nm=id=>ch.names[id]||'Someone',W=900,P=40,cv=document.createElement('canvas'),m=cv.getContext('2d'),F='54px "Bebas Neue",Impact,sans-serif',L='600 20px Inter,sans-serif';
+  const nm=id=>S.ch.names[id]||'Someone',W=900,P=40,cv=document.createElement('canvas'),m=cv.getContext('2d'),F='54px "Bebas Neue",Impact,sans-serif',L='600 20px Inter,sans-serif';
   try{await document.fonts.load(F)}catch(e){}
   m.font=F;const items=[{l:'It started as',t:wrap(m,ch.prompt.toUpperCase(),W-2*P)},...ch.steps.map(s=>s.k==='d'?{l:nm(s.by)+' drew',d:s.v}:{l:nm(s.by)+' described',t:wrap(m,s.v.toUpperCase(),W-2*P)})];
   const h=i=>34+(i.d?(W-2*P)*.75:i.t.length*56)+36;
@@ -391,22 +409,22 @@ home:()=>`${LIGHTS}<h1 tabindex="-1">Games <span class="gt">night</span></h1>
 dset:()=>{const n=S.players.length,t=turnsFor();
  return `${bar('Pass the Pencil')}<div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
  <div class="fld"><b>Seconds per turn</b>${seg3('dSecs',[[30,30],[45,45],[60,60],[90,90],[0,'No limit']],S.dSecs)}</div>
- <div class="fld"><b>Times round the group</b>${seg3('dLaps',[[1,'Once'],[2,'Twice'],[3,'Three times']],S.dLaps)}</div>
- <div class="fld"><b>Prompts</b><div class="chips" id="dpk">${dChips()}</div><button class="btn sec sm" data-a="go" data-v="lists">Edit your lists</button></div>
+ <div class="fld"><b>Prompts going round at once</b>${seg3('dN',[1,2,3,4,5,6].map(x=>[x,x]),S.dN)}<span class="small">They’re shuffled together, and nobody gets the same one twice.</span></div>
+ <div class="fld"><b>Prompt categories</b><div class="chips" id="dpk">${dChips()}</div><button class="btn sec sm" data-a="go" data-v="lists">Edit your lists</button></div>
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
  <button class="btn" data-a="dstart" ${n<3?'disabled':''}>Start new game</button>
- ${n<3?'<p class="warn">Add at least three players.</p>':`<p class="small">The first player is picked at random, then it moves round one place each chain. ${t} turns, ending on a ${t%2?'drawing':'description'}.${S.dSecs?` About ${Math.ceil(t*(S.dSecs+15)/60)} minutes if everyone uses their full time.`:''}</p>`}
+ ${n<3?'<p class="warn">Add at least three players.</p>':`<p class="small">The first player is picked at random. ${t} turns in all, ${S.dN} each.${S.dSecs?` About ${Math.ceil(t*(S.dSecs+15)/60)} minutes if everyone uses their full time.`:''}</p>`}
 </div></div>`},
-hand:()=>{const n=name(who());return `${bar('Pass the Pencil',1)}<div class="mid"><p>${S.ch.i<0?'First up':'No peeking. Pass the iPad to'}</p><h1 tabindex="-1" class="gt">${esc(n)}</h1><p>${S.ch.i<0?'You’ll see a secret prompt. Keep it to yourself.':S.ch.i%2?'You’re describing a drawing.':'You’re drawing.'}${S.ch.i>=0&&S.dSecs?' The clock starts when you tap.':''}</p><button class="btn" data-a="ready">I’m ${esc(n)}</button></div>`},
-prompt:()=>`${bar('Your secret prompt',1)}<div class="mid"><h1 tabindex="-1">${esc(S.ch.prompt)}</h1><div class="foot"><button class="btn" data-a="useprompt">Draw this</button><button class="btn sec" data-a="reprompt">Another one</button></div></div>`,
+hand:()=>{const n=name(who()),d=describing();return `${bar(`Turn ${S.ch.i+1} of ${S.ch.order.length}`,1)}<div class="mid"><p>${S.ch.i?'No peeking. Pass the iPad to':'First up'}</p><h1 tabindex="-1" class="gt">${esc(n)}</h1><p>${d?'You’re describing a drawing.':'You’re drawing.'}${S.dSecs&&(cur().steps.length||cur().ok)?' The clock starts when you tap.':''}</p><button class="btn" data-a="ready">I’m ${esc(n)}</button></div>`},
+prompt:()=>`${bar('Your secret prompt',1)}<div class="mid"><h1 tabindex="-1">${esc(cur().prompt)}</h1><div class="foot"><button class="btn" data-a="useprompt">Draw this</button><button class="btn sec" data-a="reprompt">Another one</button></div></div>`,
 draw:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, draw this. No letters or numbers.</p><h1 tabindex="-1">${esc(seen())}</h1></div>${timerHTML()}</div>${barHTML()}
 <div class="stagewrap"><canvas class="stage" id="cv" aria-label="Drawing area"></canvas><div class="tools"><div class="grp">${INK.map(([c,l])=>`<button class="sw" data-ink="${c}" aria-label="${l}"><i style="background:${c}"></i></button>`).join('')}</div>
 <div class="grp">${PEN.map(([w,l,d])=>`<button class="tl" data-pen="${w}" aria-label="${l} pen"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}<button class="tl w" id="rub">Eraser</button></div><div class="grp"><button class="tl w" id="undo">Undo</button><button class="tl w" id="clear">Clear</button><button class="tl w" id="fing" ${penSeen?'':'hidden'}>${penOnly?'Allow fingers':'Pencil only'}</button></div><button class="btn" id="ddone">Done</button></div></div>`,
 guess:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, it’s your turn.</p><h1 tabindex="-1">Describe what you see</h1></div>${timerHTML()}</div>${barHTML()}
 <div class="guess"><canvas class="pic" id="pc" role="img" aria-label="The drawing to describe"></canvas><div class="say"><div class="typed" id="gs" role="status"></div><button class="btn" data-a="gdone">Done</button></div><div class="kb" id="kb">${kbHTML()}</div></div>`,
-gather:()=>`${bar('Chain complete')}<div class="mid"><p>Prop the iPad up where everyone can see</p><h1 tabindex="-1" class="gt">Gather round</h1><button class="btn" data-a="reveal">Start the reveal</button></div>`,
-reveal:()=>{const c=S.ch,i=c.at,s=c.steps[i-1];return `${bar(`${i+1} of ${c.steps.length+1}`)}<div class="mid" style="gap:14px"><p>${i?`${esc(name(s.by))} ${s.k==='d'?'drew this':'described it as'}`:`${esc(name(c.starter))} was given`}</p>${s&&s.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic" id="pc" role="img" aria-label="Drawing"></canvas>':`<h1 tabindex="-1" class="quote">${esc(i?s.v:c.prompt)}</h1>`}<div class="foot">${i?'<button class="btn sec" data-a="rprev">Back</button>':''}<button class="btn" data-a="rnext">${i<c.steps.length?'Next':'Finish'}</button></div></div>`},
-dend:()=>{const c=S.ch,z=c.steps[c.steps.length-1];return `${bar('Pass the Pencil')}<div class="mid"><div class="vs"><p>It started as</p><div class="quote">${esc(c.prompt)}</div></div><div class="vs"><p>It ended as</p>${z.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic end" id="pc" role="img" aria-label="The final drawing"></canvas>':`<h1 tabindex="-1" class="quote gt">${esc(z.v)}</h1>`}</div><div class="foot"><button class="btn" data-a="dstart" ${S.players.length<3?'disabled':''}>Next chain</button><button class="btn sec" data-a="savepic" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button></div></div>`},
+gather:()=>`${bar('All done')}<div class="mid"><p>${S.ch.chains.length>1?`${S.ch.chains.length} prompts to unveil. `:''}Prop the iPad up where everyone can see</p><h1 tabindex="-1" class="gt">Gather round</h1><button class="btn" data-a="reveal">Start the reveal</button></div>`,
+reveal:()=>{const c=rev(),i=S.ch.at,s=c.steps[i-1],m=S.ch.chains.length;return `${bar(m>1?`Prompt ${S.ch.rc+1} of ${m}`:'The reveal',1)}<div class="mid" style="gap:14px"><p>${i?`${esc(name(s.by))} ${s.k==='d'?'drew this':'described it as'}`:`${esc(name(c.steps[0].by))} was given`}</p>${s&&s.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic" id="pc" role="img" aria-label="Drawing"></canvas>':`<h1 tabindex="-1" class="quote">${esc(i?s.v:c.prompt)}</h1>`}<div class="foot">${i?'<button class="btn sec" data-a="rprev">Back</button>':''}<button class="btn" data-a="rnext">${i<c.steps.length?'Next':'Compare'}</button></div></div>`},
+dend:()=>{const c=rev(),z=c.steps[c.steps.length-1],m=S.ch.chains.length,more=S.ch.rc<m-1;return `${bar(m>1?`Prompt ${S.ch.rc+1} of ${m}`:'The reveal',more)}<div class="mid"><div class="vs"><p>It started as</p><div class="quote">${esc(c.prompt)}</div></div><div class="vs"><p>It ended as</p>${z.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic end" id="pc" role="img" aria-label="The final drawing"></canvas>':`<h1 tabindex="-1" class="quote gt">${esc(z.v)}</h1>`}</div><div class="foot">${more?'<button class="btn" data-a="rchain">Next prompt</button>':`<button class="btn" data-a="dstart" ${S.players.length<3?'disabled':''}>Play another round</button>`}<button class="btn sec" data-a="savepic" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button></div></div>`},
 fset:()=>{const n=S.players.length;return `${bar('Four Ways')}<div class="setup"><div class="col">${rosterHTML()}<p class="small">Everyone needs a pen and paper. Answers stay secret until the clock stops.</p></div><div class="col">
 <div class="fld"><b>Seconds to write</b>${seg3('fSecs',[[60,60],[90,90],[120,120],[0,'No limit']],S.fSecs)}</div><div class="fld"><b>Rounds</b>${seg3('fRounds',[[2,2],[4,4],[6,6],[8,8]],S.fRounds)}</div>${packsHTML()}
 <button class="btn" data-a="fstart" ${n<3?'disabled':''}>Start game</button>${n<3?'<p class="warn">Add at least three players.</p>':''}</div></div>`},
@@ -419,7 +437,7 @@ score:()=>{const b=board(),top=b[0][1],lead=b.filter(x=>x[1]===top),done=S.f.rou
  <div class="foot">${win?'<button class="btn" data-a="fstart">Play again</button>':`<button class="btn" data-a="nextr">${done?'Tie-break round':'Next round'}</button>`}<button class="btn sec" data-a="fixm">Fix a score</button></div></div>`}
 };
 const SMOKE=['home','hand','gather','reveal','dend','cat','write','mark','score','prompt'];
-const picOps=()=>S.screen==='reveal'?S.ch.steps[S.ch.at-1].v:seen();
+const picOps=()=>S.screen==='reveal'?rev().steps[S.ch.at-1].v:S.screen==='dend'?rev().steps[rev().steps.length-1].v:seen();
 function render(){
   stopT();cancelAnimationFrame(raf);flush=null;
   document.body.className=(SMOKE.includes(S.screen)?'smoke':'')+(S.screen==='draw'||S.screen==='guess'?' drawing':'');
@@ -430,7 +448,7 @@ function render(){
     if(S.dSecs)startT(S.ch.left||S.dSecs*1000,S.dSecs*1000,paintBar,()=>finish((S.ch.text||'').trim()||'Absolutely no idea'));
   }
   if((S.screen==='reveal'||S.screen==='dend')&&$('#pc'))show($('#pc'),picOps(),S.screen==='reveal');
-  pic=null;if(S.screen==='dend'&&ALONE){const c=S.ch;picture(c).then(x=>{if(S.ch===c&&S.screen==='dend')pic=x})}
+  pic=null;if(S.screen==='dend'&&ALONE){const c=rev();picture(c).then(x=>{if(S.screen==='dend'&&rev()===c)pic=x})}
   if(S.screen==='write'&&S.fSecs)startT(S.f.left||S.fSecs*1000,S.fSecs*1000,l=>{const e=$('#bn'),s=Math.ceil(l/1000);if(!e)return;e.textContent=s;e.classList.toggle('low',s<=10);e.classList.toggle('gt',s>10);S.f.left=l},()=>{S.f.left=0;toast('Pens down!');go('mark')});
 }
 function go(s){S.screen=s;save();render();scrollTo(0,0);$('h1')?.focus({preventScroll:true})}
@@ -439,7 +457,7 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const 
 /* ---------- actions ---------- */
 const A={
 go:v=>go(v),home:()=>go(S.screen==='ledit'?'lists':S.screen==='dset'||S.screen==='fset'||S.screen==='score'?'home':'dset'),
-quit:()=>{const d=['hand','prompt'].includes(S.screen);ask('End this game?',d?'This chain will be lost.':'The scores so far will be lost.','End game',()=>{if(d){S.ch=null;go('dset')}else{S.f=null;go('fset')}})},
+quit:()=>{const d=['hand','prompt','reveal','dend'].includes(S.screen);ask('End this game?',d?'These drawings and descriptions will be lost.':'The scores so far will be lost.','End game',()=>{if(d){S.ch=null;go('dset')}else{S.f=null;go('fset')}})},
 set:(v,b)=>{const k=b.dataset.k;S[k]=k==='sound'?v==='true':+v;save();render()},
 pack:v=>{S.packs[v]=!S.packs[v];if(!PACKS.some(p=>S.packs[p[0]])){S.packs[v]=true;toast('Keep at least one set switched on.')}save();render()},
 rm:v=>{S.players=S.players.filter(p=>p.id!==+v);S.starter=0;save();render()},
@@ -448,10 +466,10 @@ dpack:v=>{const on=dOn();on[v]=!on[v];save();$('#dpk').innerHTML=dChips()},
 ledit:v=>{S.lid=v;S.ldraft='';go('ledit')},prm:v=>{change({id:S.lid,p:{items:{[v]:null}}});paintLists()},
 lcopy:async()=>{const l=curL();if(!l.items.length)return toast('There’s nothing to copy yet.');try{await navigator.clipboard.writeText([...l.items].reverse().map(i=>i.t).join('\n'));toast(`Copied ${l.items.length}. Paste into any list to add them.`)}catch(e){toast('This device wouldn’t allow copying.')}},
 ldel:()=>ask('Delete this list?',`“${curL().name}” and its ${curL().items.length} prompts will be gone for good.`,'Delete',()=>{const id=S.lid;delete dOn()[id];S.lid='personal';S.screen='lists';change({id,del:1});go('lists')},'Keep it'),
-dstart:newChain,ready,gdone:()=>{const v=(S.ch.text||'').trim();v?finish(v):toast('Write something, anything.')},useprompt:()=>setPrompt(S.ch.prompt),reprompt:()=>{S.ch.prompt=pickDraw();save();render()},
-reveal:()=>{S.ch.at=0;go('reveal')},rprev:()=>{S.ch.at--;go('reveal')},rnext:()=>{if(S.ch.at<S.ch.steps.length){S.ch.at++;go('reveal')}else go('dend')},
-savepic:async()=>{const b=$('#sp');b.disabled=true;const filename='pass-the-pencil-'+S.ch.prompt.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)+'.png';
-  try{const data=pic||await picture(S.ch);
+dstart:newGame,ready,gdone:()=>{const v=(S.ch.text||'').trim();v?finish(v):toast('Write something, anything.')},useprompt:()=>{cur().ok=true;S.ch.draft=[];S.ch.left=0;go('draw')},reprompt:()=>{cur().prompt=pickDraw();save();render()},
+reveal:()=>{S.ch.at=0;go('reveal')},rprev:()=>{S.ch.at--;go('reveal')},rnext:()=>{if(S.ch.at<rev().steps.length){S.ch.at++;go('reveal')}else go('dend')},rchain:()=>{S.ch.rc++;S.ch.at=0;go('reveal')},
+savepic:async()=>{const b=$('#sp');b.disabled=true;const filename='pass-the-pencil-'+rev().prompt.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)+'.png';
+  try{const data=pic||await picture(rev());
     if(dl){await dl.save({filename,data});toast('Picture saved.')}
     else{const f=new File([data],filename,{type:'image/png'});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}}
   }catch(e){if(e.name!=='AbortError')toast('The picture wasn’t saved. Try again.')}b.disabled=false},
@@ -479,6 +497,7 @@ app.addEventListener('submit',e=>{e.preventDefault();wakeAudio();const f=e.targe
 function boot(d){
   let o=d&&d.players?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past}
+  if(S.ch&&!S.ch.chains){S.ch=null;S.screen='dset'}
   if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';
   if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f))S.screen='home';
   render();
