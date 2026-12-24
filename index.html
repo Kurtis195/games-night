@@ -107,15 +107,24 @@ textarea.inp{font:inherit;font-size:18px;color:inherit;resize:vertical;display:b
  .tools .grp{justify-content:flex-start}.tools .btn{width:100%}
 }
 .pic{display:block;background:var(--paper);border-radius:8px;width:min(100%,calc((100dvh - 330px)*4/3),900px);aspect-ratio:4/3}
-.guess{display:grid;justify-items:center;gap:12px}
-.guess .pic{width:min(100%,max(200px,calc((var(--vh,100dvh) - 190px)*4/3)))}
-.say{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.guess{flex:1;display:grid;grid-template:"pic" minmax(0,1fr) "say" auto "kb" auto/minmax(0,1fr);justify-items:center;gap:10px}
+.guess .pic{grid-area:pic;align-self:center;width:min(100%,max(180px,calc((100dvh - 475px)*4/3)))}
+.say{grid-area:say;width:100%;max-width:900px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 .inp{-webkit-user-select:text;user-select:text}
-.typed{min-height:70px;font-size:26px;font-weight:600;border:2px solid var(--teal)}
+textarea.typed{height:84px;resize:none;padding:10px 14px;font-size:23px;line-height:1.3;font-weight:600;border:2px solid var(--teal);caret-color:#5ff5dc}
+.typed::placeholder{color:var(--faint);font-weight:400}
+.kb{grid-area:kb;width:100%;max-width:760px;display:grid;gap:7px;touch-action:none;--k:58px;--f:31px}
+.kb>div{display:flex;gap:min(7px,1vw)}.kb .in{padding:0 4.5%}
+.key{all:unset;box-sizing:border-box;flex:1 1 0;height:var(--k);display:grid;place-items:center;text-align:center;cursor:pointer;border-radius:7px;background:var(--s3);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);font:400 var(--f)/1 var(--disp);touch-action:none;-webkit-tap-highlight-color:transparent}
+.key.wide{flex-grow:1.7;font-size:calc(var(--f)*.7);background:#26323a}.key.space{flex-grow:5.5;font:500 13px/1.2 Inter,sans-serif;color:var(--muted)}
+.key.dn{background:var(--grad);color:var(--on)}
+@media(max-width:500px){.kb{--f:24px}}
+.kb.move .key:not(.space){opacity:.3}.kb.move .space{background:var(--grad);color:var(--on)}
 @media(orientation:landscape) and (min-width:900px){
- .guess{grid-template-columns:minmax(0,1fr) auto;column-gap:20px;align-items:start}
- .say{grid-template-columns:minmax(0,1fr)}
- .guess .pic{width:min(62vw,max(240px,calc((var(--vh,100dvh) - 120px)*4/3)))}
+ .guess{grid-template:"pic say" minmax(0,1fr) "pic kb" auto/minmax(0,1.05fr) minmax(0,1fr);column-gap:18px}
+ .guess .pic{width:min(100%,calc((100dvh - 130px)*4/3))}
+ .say{grid-template-columns:minmax(0,1fr);align-content:end}textarea.typed{height:120px}
+ .kb{max-width:620px;--k:54px;--f:28px}
 }
 /* four ways */
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;text-align:left}
@@ -372,9 +381,36 @@ const curL=()=>lists().find(l=>l.id===S.lid);
 const pRows=()=>{const l=curL();return l&&l.items.length?l.items.map(i=>`<li><span>${esc(i.t)}</span><button class="ib" data-a="prm" data-v="${esc(i.k)}" aria-label="Remove ${esc(i.t)}">${X}</button></li>`).join(''):'<li><p>Nothing here yet. Add your first prompts.</p></li>'};
 const saved=()=>ALONE?'Saved on this device only. To move a list, copy it here and paste it into a list on the other device.':col&&!stuck?'Saved to your account, so these lists appear wherever you open this page.':'Saved on this device for now. They’ll move to your account when it can be reached.';
 function paintLists(){const q=(i,h)=>{const e=$(i);if(e)e.innerHTML=h};q('#dpk',dChips());q('#lrows',lRows());const l=curL();if(S.screen==='ledit'){if(!l)return go('lists');q('#prows',pRows());$('#pcount').textContent=l.items.length;const t=$('#lt');if(t)t.textContent=l.name}const n=$('#lsaved');if(n)n.textContent=saved()}
-/* The iPad's keyboard covers the page, so size the drawing to the space left above it */
-function room(){const v=window.visualViewport,h=v?v.height*v.scale:innerHeight;document.documentElement.style.setProperty('--vh',h+'px');if(S.screen==='guess'){scrollTo(0,0);const p=$('#pc');if(p)show(p,seen())}}
-window.visualViewport?.addEventListener('resize',room);
+/* Built-in keyboard. The box is a real text box with the iPad's own keyboard switched off (inputmode none),
+   so the cursor, tap-to-edit and Scribble all work, and these keys type wherever the cursor is. */
+const KB=[['qwertyuiop','asdfghjkl','zxcvbnm'],['1234567890','-/&£%()+','.,?!:\'"']];
+let kbNum=false,rep=0,sp=null;
+const kKey=(k,l=k.toUpperCase(),c='')=>`<button type="button" class="key ${c}" tabindex="-1" data-key="${esc(k)}">${esc(l)}</button>`;
+const kbHTML=()=>{const m=KB[+kbNum];return `<div>${[...m[0]].map(k=>kKey(k)).join('')}</div><div class="in">${[...m[1]].map(k=>kKey(k)).join('')}</div><div>${[...m[2]].map(k=>kKey(k)).join('')}${kKey('del','Delete','wide')}</div><div>${kKey('num',kbNum?'ABC':'123','wide')}${kKey("'")}${kKey(' ','Space, hold to move the cursor','space')}${kKey(',')}${kKey('?')}</div>`};
+const caret=p=>{const t=$('#gs');if(!t)return;p=Math.max(0,Math.min(t.value.length,p));t.setSelectionRange(p,p)};
+function press(k){
+  if(k==='num'){kbNum=!kbNum;$('#kb').innerHTML=kbHTML();return}
+  const t=$('#gs');if(!t)return;let a=t.selectionStart,b=t.selectionEnd;
+  if(document.activeElement!==t){t.focus({preventScroll:true});t.setSelectionRange(a,b)}
+  if(k==='del'){if(a===b){if(!a)return;a--}t.setRangeText('',a,b,'end')}
+  else{if(t.value.length-(b-a)>=80)return;if(!t.value.slice(0,a).trim())k=k.toUpperCase();t.setRangeText(k,a,b,'end')}
+  t.dispatchEvent(new Event('input',{bubbles:true}));
+}
+const stopRep=()=>{clearTimeout(rep);clearInterval(rep)};
+function bindKb(){
+  const kb=$('#kb'),t=$('#gs');caret(t.value.length);
+  kb.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});kb.addEventListener('mousedown',e=>e.preventDefault());
+  t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();t.form.requestSubmit()}});
+  kb.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.key');if(!b)return;e.preventDefault();wakeAudio();stopRep();const k=b.dataset.key;b.classList.add('dn');
+    if(k===' '){if(sp)return;try{b.setPointerCapture(e.pointerId)}catch(x){}
+      const me=sp={id:e.pointerId,x:e.clientX,at:0,on:false,b};me.t=setTimeout(()=>{if(sp!==me||!t.isConnected)return;me.on=true;me.at=t.selectionStart;kb.classList.add('move');if(document.activeElement!==t)t.focus({preventScroll:true});caret(me.at)},350);return}
+    setTimeout(()=>b.classList.remove('dn'),120);press(k);
+    if(k==='del')rep=setTimeout(()=>{rep=setInterval(()=>S.screen==='guess'?press('del'):stopRep(),80)},450);
+  });
+}
+addEventListener('pointermove',e=>{if(sp&&e.pointerId===sp.id&&sp.on)caret(sp.at+Math.round((e.clientX-sp.x)/11))});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{stopRep();if(!sp||e.pointerId!==sp.id)return;const o=sp;sp=null;clearTimeout(o.t);o.b.classList.remove('dn');$('#kb')?.classList.remove('move');if(!o.on&&n==='pointerup')press(' ')});
 const V={
 lists:()=>`${bar('Pass the Pencil')}<div class="setup"><div class="col"><h2>Your lists</h2><p>Keep one for each group of friends, then choose which to play with. Whoever writes a list will know what’s in it.</p><ul class="names" id="lrows">${lRows()}</ul></div><div class="col"><form class="fld" data-f="newlist"><b>New list</b><div class="add"><input class="inp" id="ln" maxlength="24" autocomplete="off" autocapitalize="words" placeholder="Uni friends" aria-label="List name"><button class="btn sm" style="min-height:54px">Create</button></div></form><p class="small" id="lsaved">${saved()}</p></div></div>`,
 ledit:()=>{const l=curL()||lists()[0];return `${bar('Your lists')}<div class="setup"><div class="col"><h2 id="lt">${esc(l.name)}</h2><form class="fld" data-f="addp"><b>Add prompts, one per line</b><textarea class="inp" id="pt" rows="6" placeholder="That time in Magaluf&#10;Dave’s driving&#10;The caravan incident">${esc(S.ldraft)}</textarea><button class="btn">Add to list</button></form>${l.id==='personal'?'':`<form class="fld" data-f="rename"><b>Rename list</b><div class="add"><input class="inp" id="rn" maxlength="24" autocomplete="off" value="${esc(l.name)}" aria-label="List name"><button class="btn sec sm" style="min-height:54px">Rename</button></div></form><button class="btn sec sm" data-a="ldel">Delete this list</button>`}<p class="small" id="lsaved">${saved()}</p></div><div class="col"><div class="row" style="justify-content:space-between"><h3>Prompts <span class="gt" id="pcount">${l.items.length}</span></h3><button class="btn sec sm" data-a="lcopy">Copy list</button></div><ul class="names" id="prows">${pRows()}</ul></div></div>`},
@@ -396,7 +432,7 @@ draw:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, draw this. 
 <div class="stagewrap"><canvas class="stage" id="cv" aria-label="Drawing area"></canvas><div class="tools"><div class="grp">${INK.map(([c,l])=>`<button class="sw" data-ink="${c}" aria-label="${l}"><i style="background:${c}"></i></button>`).join('')}</div>
 <div class="grp">${PEN.map(([w,l,d])=>`<button class="tl" data-pen="${w}" aria-label="${l} pen"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}<button class="tl w" id="rub">Eraser</button></div><div class="grp"><button class="tl w" id="undo">Undo</button><button class="tl w" id="clear">Clear</button><button class="tl w" id="fing" ${penSeen?'':'hidden'}>${penOnly?'Allow fingers':'Pencil only'}</button></div><button class="btn" id="ddone">Done</button></div></div>`,
 guess:()=>`<div class="dh"><div><p class="small">${esc(name(who()))}, it’s your turn.</p><h1 tabindex="-1">Describe what you see</h1></div>${timerHTML()}</div>${barHTML()}
-<form class="guess" data-f="guess"><div class="say"><input class="inp typed" id="gs" maxlength="80" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="What’s going on here?" aria-label="Your description" value="${esc(S.ch.text||'')}"><button class="btn">Done</button></div><canvas class="pic" id="pc" role="img" aria-label="The drawing to describe"></canvas></form>`,
+<form class="guess" data-f="guess"><canvas class="pic" id="pc" role="img" aria-label="The drawing to describe"></canvas><div class="say"><textarea class="inp typed" id="gs" inputmode="none" rows="2" maxlength="80" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="What’s going on here?" aria-label="Your description">${esc(S.ch.text||'')}</textarea><button class="btn">Done</button></div><div class="kb" id="kb">${kbHTML()}</div></form>`,
 gather:()=>`${bar('All done')}<div class="mid"><p>${S.ch.chains.length>1?`${S.ch.chains.length} prompts to unveil. `:''}Prop the iPad up where everyone can see</p><h1 tabindex="-1" class="gt">Gather round</h1><button class="btn" data-a="reveal">Start the reveal</button></div>`,
 reveal:()=>{const c=rev(),i=S.ch.at,s=c.steps[i-1],m=S.ch.chains.length;return `${bar(m>1?`Prompt ${S.ch.rc+1} of ${m}`:'The reveal',1)}<div class="mid" style="gap:14px"><p>${i?`${esc(name(s.by))} ${s.k==='d'?'drew this':'described it as'}`:`${esc(name(c.steps[0].by))} was given`}</p>${s&&s.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic" id="pc" role="img" aria-label="Drawing"></canvas>':`<h1 tabindex="-1" class="quote">${esc(i?s.v:c.prompt)}</h1>`}<div class="foot">${i?'<button class="btn sec" data-a="rprev">Back</button>':''}<button class="btn" data-a="rnext">${i<c.steps.length?'Next':'Compare'}</button></div></div>`},
 dend:()=>{const c=rev(),z=c.steps[c.steps.length-1],m=S.ch.chains.length,more=S.ch.rc<m-1;return `${bar(m>1?`Prompt ${S.ch.rc+1} of ${m}`:'The reveal',more)}<div class="mid"><div class="vs"><p>It started as</p><div class="quote">${esc(c.prompt)}</div></div><div class="vs"><p>It ended as</p>${z.k==='d'?'<h1 tabindex="-1" hidden></h1><canvas class="pic end" id="pc" role="img" aria-label="The final drawing"></canvas>':`<h1 tabindex="-1" class="quote gt">${esc(z.v)}</h1>`}</div><div class="foot">${more?'<button class="btn" data-a="rchain">Next prompt</button>':`<button class="btn" data-a="dstart" ${S.players.length<3?'disabled':''}>Play another round</button>`}<button class="btn sec" data-a="savepic" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button></div></div>`},
@@ -419,7 +455,7 @@ function render(){
   app.innerHTML=V[S.screen]();
   if(S.screen==='draw')bindDraw();
   if(S.screen==='guess'){
-    show($('#pc'),seen());room();const inp=$('#gs');inp.oninput=()=>{S.ch.text=inp.value;S.ch.left=T?T.left:0;save()};
+    show($('#pc'),seen());bindKb();const inp=$('#gs');inp.oninput=()=>{S.ch.text=inp.value;S.ch.left=T?T.left:0;save()};
     if(S.dSecs)startT(S.ch.left||S.dSecs*1000,S.dSecs*1000,paintBar,()=>finish((S.ch.text||'').trim()||'Absolutely no idea'));
   }
   if((S.screen==='reveal'||S.screen==='dend')&&$('#pc'))show($('#pc'),picOps(),S.screen==='reveal');
