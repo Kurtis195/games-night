@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Keyboard try-out</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--s2:#121b21;--s3:#1a2228;--ink:#eef3f5;--muted:#b7c2c8;--faint:#8a979f;--teal:#22d3b6;--on:#04070a;--grad:linear-gradient(180deg,#22d3b6,#0b62c4);--gloss:inset 0 1px 0 rgba(255,255,255,.45),0 0 14px rgba(34,211,182,.22);--disp:'Bebas Neue',Impact,'Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:#04070a}
+body{margin:0;color:var(--ink);background:#04070a;font:400 16px/1.45 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+h1{font:400 clamp(28px,4vw,44px)/1 var(--disp);text-transform:uppercase;letter-spacing:.03em;margin:0}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#page{height:100dvh;min-height:560px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px}
+.pick{display:flex;gap:3px;padding:3px;border-radius:8px;background:var(--s2)}
+.pick button{all:unset;box-sizing:border-box;flex:1;min-height:44px;display:grid;place-items:center;text-align:center;padding:4px;border-radius:5px;cursor:pointer;font:400 20px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.pick button[aria-pressed=true]{background:var(--grad);color:var(--on);box-shadow:var(--gloss)}
+#play{flex:1;min-height:0;display:grid;gap:10px;grid-template:"pic" minmax(0,1fr) "say" auto "kb" auto/minmax(0,1fr)}
+#pic{grid-area:pic;width:100%;height:100%;min-height:0}
+.say{grid-area:say;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;max-width:900px;justify-self:center}
+#txt{width:100%;height:84px;resize:none;padding:10px 14px;border-radius:6px;border:2px solid var(--teal);background:var(--s2);color:var(--ink);font:600 23px/1.3 Inter,system-ui,sans-serif;caret-color:#5ff5dc;-webkit-user-select:text;user-select:text;outline:none}
+#txt:focus{box-shadow:0 0 0 3px rgba(34,211,182,.18)}
+#txt::placeholder{color:var(--faint);font-weight:400}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;padding:10px 26px;min-height:52px;border-radius:6px;background:var(--grad);box-shadow:var(--gloss);color:var(--on);font:400 26px/1 var(--disp);letter-spacing:.05em;text-transform:uppercase}
+#kb{grid-area:kb;justify-self:center;width:100%;max-width:var(--w);display:grid;gap:7px;touch-action:none}
+#kb>div{display:flex;gap:min(7px,1vw)}#kb .in{padding:0 4.5%}
+.key{all:unset;box-sizing:border-box;flex:1 1 0;height:var(--k);display:grid;place-items:center;cursor:pointer;border-radius:7px;background:var(--s3);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);font:400 var(--f)/1 var(--disp);touch-action:none;-webkit-tap-highlight-color:transparent}
+.key.wide{flex-grow:1.7;font-size:calc(var(--f)*.7);background:#26323a}.key.space{flex-grow:5.5;font:500 13px/1.2 Inter,sans-serif;color:var(--muted)}
+.key.dn{background:var(--grad);color:var(--on)}
+#kb.move .key:not(.space){opacity:.3}#kb.move .space{background:var(--grad);color:var(--on)}
+[data-o=compact]{--w:560px;--k:50px;--f:27px}
+[data-o=medium]{--w:760px;--k:58px;--f:31px}
+[data-o=slim]{--w:none;--k:46px;--f:27px}
+[data-o=beside]{--w:620px;--k:54px;--f:28px}
+@media(orientation:landscape) and (min-width:900px){
+ #play[data-o=beside]{grid-template:"pic say" minmax(0,1fr) "pic kb" auto/minmax(0,1.05fr) minmax(0,1fr);column-gap:18px}
+ [data-o=beside] .say{grid-template-columns:minmax(0,1fr);align-content:end}[data-o=beside] #txt{height:120px}
+}
+#msg{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#26323a;padding:10px 16px;border-radius:6px;z-index:3;width:max-content;max-width:90vw;pointer-events:none}
+</style>
+<div id="page">
+<div class="pick" role="group" aria-label="Keyboard layout"><button data-p="compact">1. Compact</button><button data-p="medium">2. Medium</button><button data-p="beside">3. Beside</button><button data-p="slim">4. Slim</button></div>
+<h1>Describe what you see</h1>
+<div id="play" data-o="compact">
+<svg id="pic" viewBox="0 0 400 300" role="img" aria-label="A wobbly sketch of a fox on a skateboard"><rect width="400" height="300" rx="5" fill="#fbfaf5"/><g fill="none" stroke="#14181c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M100 238q20 12 40 10h130q22 0 36-14" stroke="#1769d6" stroke-width="9"/><circle cx="150" cy="264" r="10"/><circle cx="262" cy="263" r="10"/><path d="M150 180c10-32 96-36 112-6s-6 38-52 38-70-4-60-32zM168 212l-4 32M190 214v30M226 213l4 31M248 206l8 37"/><path d="M152 176c-34 6-60-10-62-44 24 0 44 8 66 28" stroke="#f2a20c"/><path d="M254 164l12-22M258 104l-4-36 24 20h26l26-20-4 38c4 28-14 42-34 48-22-6-40-22-34-50z" stroke="#f2a20c"/><path d="M286 134l8 7 8-7M294 141v7"/></g><circle cx="280" cy="116" r="4.500"/><circle cx="307" cy="116" r="4.500"/><path d="M60 214h28M44 232h36" stroke="#98a4ab" stroke-width="5" stroke-linecap="round"/></svg>
+<div class="say"><textarea id="txt" inputmode="none" maxlength="80" rows="2" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="What’s going on here?" aria-label="Your description">A fox on a skatebaord going fast</textarea><button class="btn" id="done">Done</button></div>
+<div id="kb"></div>
+</div>
+</div>
+<div id="msg" role="status" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s),txt=$('#txt'),kb=$('#kb'),play=$('#play');
+const KB=[['qwertyuiop','asdfghjkl','zxcvbnm'],['1234567890','-/&£%()+','.,?!:\'"']];
+let num=false,rep=0,sp=null,mt;
+const esc=c=>c.replace('&','&amp;').replace('"','&quot;');
+const key=(k,l=k.toUpperCase(),c='')=>`<button class="key ${c}" tabindex="-1" data-key="${esc(k)}">${esc(l)}</button>`;
+function draw(){const m=KB[+num];kb.innerHTML=`<div>${[...m[0]].map(k=>key(k)).join('')}</div><div class="in">${[...m[1]].map(k=>key(k)).join('')}</div><div>${[...m[2]].map(k=>key(k)).join('')}${key('del','Delete','wide')}</div><div>${key('num',num?'ABC':'123','wide')}${key("'")}${key(' ','Space, hold to move the cursor','space')}${key(',')}${key('?')}</div>`}
+const say=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(mt);mt=setTimeout(()=>m.hidden=true,2600)};
+const caret=p=>{p=Math.max(0,Math.min(txt.value.length,p));txt.setSelectionRange(p,p)};
+/* everything happens at the cursor, or replaces the selected text */
+function press(k){
+  if(k==='num'){num=!num;draw();return}
+  let a=txt.selectionStart,b=txt.selectionEnd;if(document.activeElement!==txt){txt.focus({preventScroll:true});txt.setSelectionRange(a,b)}
+  if(k==='del'){if(a===b){if(!a)return;a--}txt.setRangeText('',a,b,'end')}
+  else{if(txt.value.length-(b-a)>=80)return;if(!txt.value.slice(0,a).trim())k=k.toUpperCase();txt.setRangeText(k,a,b,'end')}
+  txt.dispatchEvent(new Event('input',{bubbles:true}));
+}
+const stop=()=>{clearTimeout(rep);clearInterval(rep)};
+kb.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}); /* keeps the text box selected on iPad */
+kb.addEventListener('mousedown',e=>e.preventDefault());
+kb.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.key');if(!b)return;e.preventDefault();stop();const k=b.dataset.key;b.classList.add('dn');
+  if(k===' '){sp={id:e.pointerId,x:e.clientX,at:0,on:false,b};try{b.setPointerCapture(e.pointerId)}catch(x){}sp.t=setTimeout(()=>{if(!sp)return;sp.on=true;sp.at=txt.selectionStart;kb.classList.add('move');if(document.activeElement!==txt)txt.focus({preventScroll:true});caret(sp.at)},350);return}
+  setTimeout(()=>b.classList.remove('dn'),120);press(k);
+  if(k==='del')rep=setTimeout(()=>{rep=setInterval(()=>press('del'),80)},450);
+});
+addEventListener('pointermove',e=>{if(!sp||e.pointerId!==sp.id)return;if(sp.on)caret(sp.at+Math.round((e.clientX-sp.x)/11))});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{stop();if(sp&&e.pointerId===sp.id){clearTimeout(sp.t);sp.b.classList.remove('dn');kb.classList.remove('move');const o=sp.on;sp=null;if(!o&&n==='pointerup')press(' ')}});
+txt.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#done').click()}});
+$('#done').onclick=()=>say(txt.value.trim()?'In the game, this would pass on “'+txt.value.trim()+'”.':'Write something first.');
+function choose(o){play.dataset.o=o;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===o));try{localStorage.setItem('kb-option',o)}catch(e){}}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{choose(b.dataset.p);txt.focus({preventScroll:true})});
+let o='compact';try{o=localStorage.getItem('kb-option')||o}catch(e){}
+draw();choose(['compact','medium','beside','slim'].includes(o)?o:'compact');
+const h=window.claude?.hot;h?.snapshot?.(()=>({t:txt.value}));h?.ready?.(d=>{if(d&&typeof d.t==='string')txt.value=d.t});
+}
+</script>
+</body>
+</html>
