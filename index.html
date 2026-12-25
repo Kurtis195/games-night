@@ -48,12 +48,13 @@ p{margin:0;color:var(--muted)}
 .lights{display:block;width:100%;height:auto;margin-bottom:-8px}
 .lights .b{animation:tw 4s ease-in-out infinite}
 @keyframes tw{50%{opacity:.45}}
-.games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.games{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .game{background:rgba(4,7,10,.8);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
 .game svg{display:block;width:100%;height:auto;border-radius:6px}
 .game .btn{margin-top:auto}
+@media(min-width:1001px){.game{padding:14px}.game h2{font-size:36px}.game p{font-size:16px}.game .btn{padding:12px}}
 @media(max-width:1000px){.games{grid-template-columns:minmax(0,1fr)}}
-@media(min-width:641px) and (max-width:1000px){.game{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:22px}.game svg{grid-row:1/4}}
+@media(min-width:641px) and (max-width:1000px){.game{padding:16px;gap:10px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:22px}.game svg{grid-row:1/4}}
 .setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 40px;align-items:start}
 @media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}}
 .col{display:grid;gap:20px}
@@ -145,6 +146,11 @@ div.stage{width:min(100%,calc((var(--vh,100dvh) - 366px)*var(--ar)))}
  .say{grid-template-columns:minmax(0,1fr);align-content:end}.box.typed{height:124px}
  .kb{max-width:620px;--k:54px;--f:28px}
 }
+.leg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:15px;color:var(--muted)}.leg li{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}.leg i{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.4)}
+.dot{display:inline-block;width:.62em;height:.62em;border-radius:5px;margin-right:.3em;vertical-align:.02em;border:2px solid rgba(255,255,255,.55)}.chip[aria-pressed] .dot{border-color:#04070a}
+.owho .chip{font-size:24px}
+@media(orientation:landscape) and (min-width:900px){.stage.ostage{width:min(calc(100% - 184px),calc((var(--vh,100dvh) - 155px)*1.3333))}}
+.mid .opic{width:min(100%,calc((var(--vh,100dvh) - 470px)*4/3));min-width:240px}
 /* stitched up */
 .tpls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 @media(max-width:640px){.tpls{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -215,7 +221,7 @@ const PAPER='#fbfaf5';
 const KEY='xmas-games-v1',$=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fresh=()=>({screen:'home',players:[],nid:1,packs:{everyday:true,cheeky:true,festive:new Date().getMonth()===11},sound:true,used:[],
- dSecs:60,dN:3,sTpl:'fold4',sN:0,sSecs:60,sTheme:0,sStart:0,st:null,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
+ dSecs:60,dN:3,sTpl:'fold4',sN:0,sSecs:60,sTheme:0,sStart:0,st:null,oLaps:2,oPacks:null,o:null,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
 let S=fresh(),dl=null,pic=null;
 const ALONE=!window.claude; /* true on GitHub Pages, false inside Claude */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -484,6 +490,66 @@ function tplSVG(t){
   return `<svg viewBox="-20 -20 1040 ${H+40}" aria-hidden="true">${t.p.map((q,i)=>`<rect x="${q.x+9}" y="${q.y+9}" width="${q.w-18}" height="${q.h-18}" rx="26" fill="${C[i%6]}"/>`).join('')}<g opacity=".92">${body}</g>${t.p.map(q=>`<rect x="${q.x+9}" y="${q.y+9}" width="${q.w-18}" height="${q.h-18}" rx="26" fill="none" stroke="#fbfaf5" stroke-width="7" stroke-dasharray="26 18"/>`).join('')}</svg>`;
 }
 
+/* ---------- Odd Artist Out: one shared drawing, one line each, and one person who was never told the word ---------- */
+const OPACKS=[['everyday','Everyday'],['cheeky','Cheeky'],['festive','Festive']];
+const OWORDS={
+everyday:{
+'Animals':['Elephant','Giraffe','Octopus','Hedgehog','Penguin','Crocodile','Kangaroo','Snail','Flamingo','Camel','Lobster','Squirrel','Bat','Peacock'],
+'Food and drink':['Pizza','Fried egg','Burger','Pineapple','Ice cream cone','Fish and chips','Cup of tea','Birthday cake','Hot dog','Bunch of grapes','Croissant','Spaghetti','Sushi','Toast'],
+'Around the house':['Toilet','Washing machine','Sofa','Lamp','Kettle','Bathtub','Vacuum cleaner','Bunk bed','Toaster','Staircase','Armchair','Fridge','Mirror','Radiator'],
+'Getting about':['Bicycle','Hot air balloon','Submarine','Tractor','Helicopter','Canoe','Skateboard','Double-decker bus','Rocket','Caravan','Shopping trolley','Pram','Steam train','Horse and cart'],
+'Places':['Lighthouse','Castle','Beach','Windmill','Volcano','Petrol station','Playground','Desert island','Church','Football pitch','Igloo','Campsite','Bridge','Swimming pool'],
+'Jobs':['Chef','Firefighter','Dentist','Footballer','Astronaut','Clown','Hairdresser','Police officer','Magician','Lollipop lady','Window cleaner','Ballet dancer','Farmer','Judge'],
+'Things you wear':['Top hat','High heels','Glasses','Dungarees','Bikini','Wellies','Bow tie','Crown','Roller skates','Kilt','Dressing gown','Umbrella hat','Flip-flops','Scarf'],
+'Spooky and strange':['Ghost','Vampire','Dragon','Mermaid','Alien','Unicorn','Skeleton','Witch','Loch Ness Monster','Zombie','Werewolf','Robot','Cyclops','Genie']},
+cheeky:{
+'On a stag or hen do':['Inflatable man','Handcuffs','L-plates','Party bus','Feather boa','Stripper','Karaoke machine','Tequila shot','Traffic cone','Mankini','Limousine','Kebab','Matching T-shirts','Hot tub'],
+'In the bedroom':['Whip','Thong','Blindfold','Massage oil','Mirror on the ceiling','Silk sheets','Padded bra','Dressing-up outfit','Love heart cushion','Waterbed','Suspenders','Slippers','Alarm clock','Fluffy handcuffs'],
+'Bodies and accidents':['Bottom','Beer belly','Hairy chest','Black eye','Sunburn','Split trousers','Moustache','Belly button','Love bite','Bald patch','Tattoo','Six-pack','False teeth','Builder’s bum'],
+'A big night out':['Bouncer','Pole dancer','Portaloo','Glitter ball','Hangover','Wine bottle','Night bus','Walk of shame','Cocktail umbrella','Burger van','Lost shoe','Dance floor','Bucking bronco','Pint of beer']},
+festive:{
+'Christmas things':['Snowman','Reindeer','Christmas tree','Cracker','Stocking','Sleigh','Roast turkey','Mistletoe','Bauble','Gingerbread man','Father Christmas','Angel','Christmas pudding','Chimney'],
+'Winter':['Ice skates','Sledge','Snowflake','Mittens','Icicle','Log fire','Hot-water bottle','Bobble hat','Ski lift','Robin','Snow globe','Penguin','Snow plough','Hot chocolate']}};
+const OCOL=['#e5384a','#1769d6','#1f9d55','#ff6200','#8e44d6','#14181c','#4cc4f5','#f07ab0','#8a5a34','#7ed321','#98a4ab','#9b1020'];
+const oName=id=>S.o.names[id]||'Someone',oCol=id=>OCOL[S.o.ids.indexOf(id)%OCOL.length];
+const oWho=()=>S.o.ids[(S.o.start+S.o.lines.length)%S.o.ids.length];
+const oOn=()=>S.oPacks||(S.oPacks={everyday:true,cheeky:true,festive:new Date().getMonth()===11});
+function newOdd(){
+  const on=oOn(),cats=OPACKS.filter(p=>on[p[0]]).flatMap(p=>Object.entries(OWORDS[p[0]])),un=()=>cats.map(([c,w])=>[c,w.filter(x=>!S.used.includes('o:'+x))]).filter(x=>x[1].length);
+  let l=un();if(!l.length){S.used=S.used.filter(x=>!x.startsWith('o:'));l=un()}
+  const [cat,ws]=l[Math.floor(Math.random()*l.length)],word=ws[Math.floor(Math.random()*ws.length)];S.used.push('o:'+word);
+  const ids=S.players.map(p=>p.id),sig=ids.join(),names={},n=ids.length,same=S.screen==='oscore'&&S.o?.sig===sig;S.players.forEach(p=>names[p.id]=p.name);
+  const start=same?(S.o.start+1)%n:Math.floor(Math.random()*n),sc=same?S.o.sc:Object.fromEntries(ids.map(i=>[i,0]));
+  S.o={ids,sig,names,cat,word,start,sc,faker:ids[Math.floor(Math.random()*n)],laps:S.oLaps,told:0,lines:[],accused:null,shown:false,won:null};
+  go('ohand');
+}
+const oTold=()=>S.o.ids[(S.o.start+S.o.told)%S.o.ids.length];
+/* one unbroken line per turn: lifting the pen finishes it */
+function bindLine(){
+  const cv=$('#cv'),g=S.o;let ctx,cur=null,pid=null,pt='',done=null;
+  const all=()=>done?[...g.lines,done]:g.lines,redraw=()=>{ctx=fit(cv);paintAll(ctx,all());if(cur)ink(ctx,cur)};redraw();
+  const ro=new ResizeObserver(()=>{if(!cv.isConnected){ro.disconnect();return}redraw()});ro.observe(cv);
+  const btn=()=>{$('#oredo').disabled=!done;$('#onext').disabled=!done};btn();
+  const add=e=>{const r=cv.getBoundingClientRect(),x=Math.round((e.clientX-r.left)/r.width*VW),y=Math.round((e.clientY-r.top)/r.height*VH),p=cur.p,n=p.length;if(n&&Math.hypot(x-p[n-3],y-p[n-2])<3)return;p.push(x,y,100);seg(ctx,cur,p.length/3-1)};
+  cv.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    if(e.pointerType==='pen'){if(!penSeen){penSeen=true;$('#fing').hidden=false}if(cur&&pt!=='pen'){cur=null;redraw()}}
+    else if(e.pointerType==='touch'&&penSeen&&penOnly)return;
+    if(cur||e.button>0)return;if(done)return toast('One line each. Tap Try again to redraw it.');
+    pid=e.pointerId;pt=e.pointerType;try{cv.setPointerCapture(pid)}catch(x){}cur={c:oCol(oWho()),w:12,p:[]};add(e);
+  });
+  cv.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==pid)return;const l=e.getCoalescedEvents?.()||[];(l.length?l:[e]).forEach(add)});
+  for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(!cur||e.pointerId!==pid)return;const p=cur.p;let len=0;for(let i=3;i<p.length;i+=3)len+=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]);
+    if(len<25){cur=null;redraw();return} /* an accidental tap */
+    tail(ctx,cur);done=cur;cur=null;btn()});
+  for(const n of['touchstart','touchmove'])cv.addEventListener(n,e=>e.preventDefault(),{passive:false});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  $('#fing').onclick=e=>{penOnly=!penOnly;e.target.textContent=penOnly?'Allow fingers':'Pencil only'};
+  $('#oredo').onclick=()=>{done=null;redraw();btn()};
+  $('#onext').onclick=()=>{if(!done)return;done.by=oWho();g.lines.push(done);go(g.lines.length>=g.ids.length*g.laps?'otalk':'oline')};
+}
+const oLegend=()=>`<ul class="leg">${S.o.ids.map(i=>`<li><i style="background:${oCol(i)}"></i>${esc(oName(i))}</li>`).join('')}</ul>`;
+
 /* ---------- picture export ---------- */
 function wrap(c,t,w){const o=[];let l='';for(let word of t.split(/\s+/)){while(c.measureText(word).width>w&&word.length>1){let k=word.length-1;while(k>1&&c.measureText(word.slice(0,k)).width>w)k--;if(l){o.push(l);l=''}o.push(word.slice(0,k));word=word.slice(k)}const n=l?l+' '+word:word;if(c.measureText(n).width>w&&l){o.push(l);l=word}else l=n}if(l)o.push(l);return o}
 async function picture(ch){
@@ -513,6 +579,7 @@ const LIGHTS=(()=>{let b='';const col=['#22d3b6','#ff5a6a','#ffb547','#3aa0e0'];
  return `<svg class="lights" viewBox="0 0 1100 100" aria-hidden="true"><path d="M0 10Q183 102 367 10Q550 102 733 10Q917 102 1100 10" fill="none" stroke="#2a363d" stroke-width="3"/>${b}</svg>`})();
 const ART1=`<svg viewBox="0 0 480 200" role="img" aria-label="A sketched dog turns into a wrong description"><rect width="480" height="200" fill="#121b21"/><g transform="rotate(-3 130 100)"><rect x="30" y="22" width="200" height="156" rx="6" fill="#fbfaf5"/><g fill="none" stroke="#14181c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M80 116c2-20 70-20 76-2s-74 24-76 2zM90 129l-3 30M106 133l0 28M136 132l3 28M149 126l5 32M80 112c-14-4-18-18-12-28M152 106l12-18M162 88c0-20 36-20 38-3s-36 23-38 3zM168 76c-12-2-16 16-9 26M200 84l8 1"/><circle cx="183" cy="82" r="2"/><path d="M188 95c2 9 9 8 9-1"/></g></g><path d="M246 100h34m-10-10l10 10-10 10" fill="none" stroke="#22d3b6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><g font-family="Bebas Neue,Impact,sans-serif" font-size="42" fill="#eef3f5"><text x="302" y="84">ANGRY</text><text x="302" y="124">COFFEE</text><text x="302" y="164">TABLE?</text></g></svg>`;
 const ART3=`<svg viewBox="0 0 480 200" role="img" aria-label="A character folded into four mismatched pieces"><rect width="480" height="200" fill="#121b21"/>${[[-3,118],[2,132],[-2,122],[3,136]].map(([r,x],i)=>`<g transform="translate(${x} ${8+i*46}) rotate(${r} 115 22)"><rect width="230" height="44" rx="3" fill="#fbfaf5"/><g fill="none" stroke="#14181c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${['<path d="M88 44V26c0-26 54-26 54 0v18M92 12L82 1M138 12l10-11"/><circle cx="105" cy="25" r="2"/><circle cx="125" cy="25" r="2"/><path d="M106 35q9 6 18 0"/>','<path d="M88 0c-4 14-40 8-58 30M142 0c4 14 40 8 58 30M94 16l2 28M136 16l-2 28" stroke="#1769d6"/><circle cx="115" cy="18" r="3"/><circle cx="115" cy="33" r="3"/>','<path d="M96 0L72 44H158L134 0M94 12l-6 28M115 6v36M136 12l6 28" stroke="#e5384a"/>','<path d="M96 0v26c0 12-28 6-34 14h42V0M134 0v20M128 20h12l10 18-14-7-6 9-4-9-10 5z" stroke="#1f9d55"/>'][i]}</g></g>`).join('')}</svg>`;
+const ART4=`<svg viewBox="0 0 480 200" role="img" aria-label="A shared drawing in several colours with one odd line"><rect width="480" height="200" fill="#121b21"/><rect x="96" y="16" width="288" height="168" rx="6" fill="#fbfaf5" transform="rotate(-2 240 100)"/><g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M170 112c0-46 96-50 104-8" stroke="#1769d6"/><path d="M170 112c4 26 26 30 40 30" stroke="#1f9d55"/><path d="M274 104c18-20 44-8 40 14c-2 14-6 26 6 32" stroke="#8e44d6"/><path d="M200 142v24M232 142v24" stroke="#ff6200"/><path d="M210 142h52v24" stroke="#14181c"/><path d="M130 62l16-20 16 20 16-20 16 20" stroke="#e5384a"/></g><circle cx="296" cy="108" r="4" fill="#14181c"/><g font-family="Bebas Neue,Impact,sans-serif" font-size="58" fill="#e5384a"><text x="336" y="82">?</text></g></svg>`;
 const ART2=`<svg viewBox="0 0 480 200" role="img" aria-label="Four answer slips"><rect width="480" height="200" fill="#121b21"/>${[['Cheese',-4,'#22d3b6'],['Ham',3,'#3aa0e0'],['Pineapple',-2,'#ffb547'],['Custard',4,'#ff5a6a']].map(([t,r,c],i)=>{const x=28+(i%2)*218,y=22+(i>1?84:0);return `<g transform="rotate(${r} ${x+100} ${y+36})"><rect x="${x}" y="${y}" width="206" height="72" rx="5" fill="#fbfaf5"/><rect x="${x}" y="${y}" width="10" height="72" rx="3" fill="${c}"/><text x="${x+108}" y="${y+50}" text-anchor="middle" font-family="Bebas Neue,Impact,sans-serif" font-size="40" fill="#14181c">${t.toUpperCase()}</text></g>`}).join('')}</svg>`;
 
 function rosterHTML(){return `<div class="fld"><b>Who’s playing? Add names in seating order.</b><form class="add" data-f="add"><input class="inp" id="nm" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Name" aria-label="Player name"><button class="btn sm" style="min-height:54px">Add</button></form>
@@ -603,6 +670,23 @@ const toolsHTML=()=>`<div class="tools"><div class="grp inks">${INK.map(([c,l])=
 <div class="grp">${PEN.map(([w,l,d])=>`<button class="tl" data-pen="${w}" aria-label="${l} pen"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}</div><div class="grp rubs"><span>Eraser</span>${RUB.map(([w,l,d])=>`<button class="tl" data-rub="${w}" aria-label="${l} eraser"><i style="width:${d}px;height:${d}px"></i></button>`).join('')}</div><div class="grp"><button class="tl w" id="undo">Undo</button><button class="tl w" id="clear">Clear</button><button class="tl w" id="fing" ${penSeen?'':'hidden'}>${penOnly?'Allow fingers':'Pencil only'}</button></div><button class="btn" id="ddone">Done</button></div>`;
 let skipAnim=false;
 const V={
+oset:()=>{const n=S.players.length,on=oOn();return `${bar('Odd Artist Out')}<div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
+ <div class="fld"><b>How it works</b><p class="small" style="font-size:15px">Everyone secretly sees the same word, except one faker who only gets the category. Take turns adding one line to the same drawing, then vote for the faker. If you’re caught, you can still win by guessing the word.</p></div>
+ <div class="fld"><b>Lines each</b>${seg3('oLaps',[[2,2],[3,3],[4,4]],S.oLaps)}${n&&n<5?'<span class="small">With three or four players, three lines each works best.</span>':''}</div>
+ <div class="fld"><b>Words</b><div class="chips">${OPACKS.map(([k,l])=>`<button class="chip" data-a="opack" data-v="${k}" aria-pressed="${!!on[k]}">${l}</button>`).join('')}</div></div>
+ <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
+ <button class="btn" data-a="ostart" ${n<3?'disabled':''}>Start new game</button>${n<3?'<p class="warn">Add at least three players.</p>':''}</div></div>`},
+ohand:()=>{const n=oName(oTold());return `${bar(`Secret ${S.o.told+1} of ${S.o.ids.length}`,1)}<div class="mid"><p>${S.o.told?'No peeking. Pass the iPad to':'First up'}</p><h1 tabindex="-1" class="gt">${esc(n)}</h1><p>You’re about to see your secret. Make sure nobody’s looking.</p><button class="btn" data-a="osee">I’m ${esc(n)}</button></div>`},
+osecret:()=>{const f=oTold()===S.o.faker;return `${bar('Your secret',1)}<div class="mid"><p>The category is ${esc(S.o.cat.toLowerCase())}</p><h1 tabindex="-1">${f?'You’re the faker':esc(S.o.word)}</h1><p>${f?'Nobody else knows. Blend in and work out the word.':'One person hasn’t seen this. Don’t make it too obvious.'}</p><button class="btn" data-a="ohide">Got it, hide it</button></div>`},
+oline:()=>{const w=oWho(),g=S.o,l=Math.floor(g.lines.length/g.ids.length)+1;return `<div class="dh"><div><p class="small">Category: ${esc(g.cat)} · Line ${l} of ${g.laps}</p><h1 tabindex="-1"><i class="dot" style="background:${oCol(w)}"></i>${esc(oName(w))}</h1></div><button class="btn sec sm" data-a="quit">End game</button></div>
+<p class="tip">Draw one line without lifting the pen. Everyone can watch.</p>
+<div class="stagewrap"><canvas class="stage ostage" id="cv" aria-label="Shared drawing"></canvas><div class="tools">${oLegend()}<div class="grp"><button class="tl w" id="oredo">Try again</button><button class="tl w" id="fing" ${penSeen?'':'hidden'}>${penOnly?'Allow fingers':'Pencil only'}</button></div><button class="btn" id="onext">Done</button></div></div>`},
+otalk:()=>`${bar('Who’s the faker?',1)}<div class="mid" style="gap:14px"><canvas class="pic opic" id="pc" role="img" aria-label="The finished drawing"></canvas><p>Talk it over. Then count to three and all point at once. Tap whoever got the most votes.</p><h1 tabindex="-1" hidden></h1><div class="who owho">${S.o.ids.map(i=>`<button class="chip" data-a="oaccuse" data-v="${i}"><span><i class="dot" style="background:${oCol(i)}"></i>${esc(oName(i))}</span></button>`).join('')}</div><button class="btn sec" data-a="oaccuse" data-v="0">It’s a tie</button></div>`,
+oout:()=>{const g=S.o,hit=g.accused===g.faker,f=esc(oName(g.faker));
+ if(!g.shown)return `${bar('The verdict',1)}<div class="mid"><p>${g.accused?'You accused':'You couldn’t agree'}</p><h1 tabindex="-1" class="gt">${g.accused?esc(oName(g.accused)):'It’s a tie'}</h1><button class="btn" data-a="oreveal">Reveal the faker</button></div>`;
+ if(hit&&!g.wordUp)return `${bar('Caught',1)}<div class="mid"><p>You got them. The faker was</p><h1 tabindex="-1" class="gt">${f}</h1><p>${f} can still win. Say your one guess at the word out loud, then show it.</p><button class="btn" data-a="oword">Show the word</button></div>`;
+ return `${bar(hit?'Caught':'Got away with it',1)}<div class="mid" style="gap:14px"><p>${hit?'The word was':`${g.accused?`${esc(oName(g.accused))} is innocent. `:''}The faker was ${f}, and the word was`}</p><h1 tabindex="-1" class="gt">${esc(g.word)}</h1><canvas class="pic opic" id="pc" role="img" aria-label="The finished drawing"></canvas>${hit?`<p>Did ${f} guess it?</p><div class="foot"><button class="btn" data-a="oend" data-v="1">Yes, spot on</button><button class="btn sec" data-a="oend" data-v="0">No</button></div>`:'<button class="btn" data-a="oend" data-v="1">See scores</button>'}</div>`},
+oscore:()=>{const g=S.o,b=g.ids.map(i=>[i,g.sc[i]]).sort((a,c)=>c[1]-a[1]),mx=Math.max(1,b[0][1]);return `${bar('Odd Artist Out')}<div class="mid"><p>${g.won?`${esc(oName(g.faker))} wins the round and scores 2`:`Everyone except ${esc(oName(g.faker))} scores 1`}</p><h1 tabindex="-1">Scores</h1><div class="sc">${b.map(([i,s])=>`<div class="${s===mx&&s?'lead':''}"><span class="d">${esc(oName(i))}</span><span class="d n">${s}</span><span class="tb"><i style="width:${s/mx*100}%"></i></span></div>`).join('')}</div><button class="btn" data-a="ostart" ${S.players.length<3?'disabled':''}>Next round</button></div>`},
 sset:()=>{const n=S.players.length,t=TPL.find(x=>x.id===S.sTpl)||TPL[1],k=S.sN===1?1:Math.max(n,1),u=k*t.p.length;
  return `${bar('Stitched Up')}<div class="fld"><b>How is the character cut up?</b><div class="tpls" role="group">${TPL.map(x=>`<button class="tpl" data-a="stpl" data-v="${x.id}" aria-pressed="${x.id===t.id}">${tplSVG(x)}<span>${x.n}</span><small>${x.p.length} pieces</small></button>`).join('')}</div></div>
  <div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
@@ -625,7 +709,8 @@ ledit:()=>{const l=curL()||lists()[0];return `${bar('Your lists')}<div class="se
 home:()=>`${LIGHTS}<h1 tabindex="-1">Games <span class="gt">night</span></h1>
 <div class="games"><section class="game">${ART1}<h2>Pass the Pencil</h2><p>Draw it, pass it, describe it, regret it. One iPad and one Pencil go round the room.</p><button class="btn" data-a="go" data-v="dset">Play</button></section>
 <section class="game">${ART2}<h2>Four Ways</h2><p>One category, four answers on paper. Follow the crowd, then lose it.</p><button class="btn" data-a="go" data-v="fset">Play</button></section>
-<section class="game">${ART3}<h2>Stitched Up</h2><p>Draw one piece of a character without seeing the rest. Then unfold the monster.</p><button class="btn" data-a="go" data-v="sset">Play</button></section></div>`,
+<section class="game">${ART3}<h2>Stitched Up</h2><p>Draw one piece of a character without seeing the rest. Then unfold the monster.</p><button class="btn" data-a="go" data-v="sset">Play</button></section>
+<section class="game">${ART4}<h2>Odd Artist Out</h2><p>One drawing, one line each, and one of you has no idea what it is.</p><button class="btn" data-a="go" data-v="oset">Play</button></section></div>`,
 dset:()=>{const n=S.players.length,t=turnsFor();
  return `${bar('Pass the Pencil')}<div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
  <div class="fld"><b>Seconds per turn</b>${seg3('dSecs',[[45,45],[60,60],[90,90],[120,120],[0,'No limit']],S.dSecs)}</div>
@@ -655,14 +740,16 @@ score:()=>{const b=board(),top=b[0][1],lead=b.filter(x=>x[1]===top),done=S.f.rou
  <div class="sc">${b.map(([id,s])=>`<div class="${s===top&&top?'lead':''}"><span class="d">${esc(fName(id))}</span><span class="d n">${s}</span><span class="tb"><i style="width:${s/mx*100}%"></i></span></div>`).join('')}</div>
  <div class="foot">${win?'<button class="btn" data-a="fstart">Play again</button>':`<button class="btn" data-a="nextr">${done?'Tie-break round':'Next round'}</button>`}<button class="btn sec" data-a="fixm">Fix a score</button></div></div>`}
 };
-const SMOKE=['home','hand','gather','reveal','dend','cat','write','mark','score','prompt','shand','sgather','sshow'];
-const picOps=()=>S.screen==='reveal'?rev().steps[S.ch.at-1].v:S.screen==='dend'?rev().steps[rev().steps.length-1].v:seen();
+const SMOKE=['home','hand','gather','reveal','dend','cat','write','mark','score','prompt','shand','sgather','sshow','ohand','osecret','oout','oscore'];
+const picOps=()=>S.screen[0]==='o'?S.o.lines:S.screen==='reveal'?rev().steps[S.ch.at-1].v:S.screen==='dend'?rev().steps[rev().steps.length-1].v:seen();
 function render(){
   stopT();cancelAnimationFrame(raf);flush=null;
-  document.body.className=(SMOKE.includes(S.screen)?'smoke':'')+(['draw','guess','sdraw'].includes(S.screen)?' drawing':'');
+  document.body.className=(SMOKE.includes(S.screen)?'smoke':'')+(['draw','guess','sdraw','oline'].includes(S.screen)?' drawing':'');
   rest();app.innerHTML=V[S.screen]();swapBoxes();setVh();
   if(S.screen==='draw')bindDraw({g:S.ch,secs:S.dSecs,done:finish});
   if(S.screen==='sdraw')bindStitch();
+  if(S.screen==='oline')bindLine();
+  if(S.screen[0]==='o'&&$('#pc'))show($('#pc'),picOps());
   if(S.screen==='sshow')showChar($('#chr'),S.st.at>0&&!skipAnim);skipAnim=false;
   if(S.screen==='guess'){
     show($('#pc'),seen());const inp=$('#gs');inp.oninput=()=>{S.ch.text=inp.value;S.ch.left=T?T.left:0;save()};
@@ -696,8 +783,8 @@ async function savePic(make,file){const b=$('#sp');b.disabled=true;const filenam
     else{const f=new File([data],filename,{type:'image/png'});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}}
   }catch(e){if(e.name!=='AbortError')toast('The picture wasn’t saved. Try again.')}b.disabled=false}
 const A={
-go:v=>go(v),home:()=>go(S.screen==='sset'?'home':S.screen==='sshow'||S.screen==='sgather'?'sset':S.screen==='ledit'?'lists':S.screen==='dset'||S.screen==='fset'||S.screen==='score'?'home':'dset'),
-quit:()=>{if(S.screen[0]==='s'&&S.st&&S.screen!=='score')return ask('End this game?','These drawings will be lost.','End game',()=>{S.st=null;go('sset')});const d=['hand','prompt','reveal','dend'].includes(S.screen);ask('End this game?',d?'These drawings and descriptions will be lost.':'The scores so far will be lost.','End game',()=>{if(d){S.ch=null;go('dset')}else{S.f=null;go('fset')}})},
+go:v=>go(v),home:()=>go(S.screen==='oset'?'home':S.screen==='oscore'?'oset':S.screen==='sset'?'home':S.screen==='sshow'||S.screen==='sgather'?'sset':S.screen==='ledit'?'lists':S.screen==='dset'||S.screen==='fset'||S.screen==='score'?'home':'dset'),
+quit:()=>{if(S.screen[0]==='o')return ask('End this game?','This drawing and the scores will be lost.','End game',()=>{S.o=null;go('oset')});if(S.screen[0]==='s'&&S.st&&S.screen!=='score')return ask('End this game?','These drawings will be lost.','End game',()=>{S.st=null;go('sset')});const d=['hand','prompt','reveal','dend'].includes(S.screen);ask('End this game?',d?'These drawings and descriptions will be lost.':'The scores so far will be lost.','End game',()=>{if(d){S.ch=null;go('dset')}else{S.f=null;go('fset')}})},
 set:(v,b)=>{const k=b.dataset.k;S[k]=k==='sound'?v==='true':+v;save();render()},
 pack:v=>{S.packs[v]=!S.packs[v];if(!PACKS.some(p=>S.packs[p[0]])){S.packs[v]=true;toast('Keep at least one set switched on.')}save();render()},
 rm:v=>{S.players=S.players.filter(p=>p.id!==+v);S.starter=0;save();render()},
@@ -710,6 +797,10 @@ stpl:v=>{S.sTpl=v;save();render()},sstart:newStitch,sready:()=>go('sdraw'),sreve
 sunfold:()=>{S.st.at++;go('sshow')},sallof:()=>{S.st.at=tplOf().p.length;skipAnim=true;go('sshow')},snextc:()=>{S.st.rc++;S.st.at=0;go('sshow')},
 ssave:()=>savePic(()=>charPicture(S.st.chars[S.st.rc]),'stitched-up'),
 kbup:()=>{kbShow(true);wake($('#gs'))},
+opack:v=>{const on=oOn();on[v]=!on[v];if(!OPACKS.some(p=>on[p[0]])){on[v]=true;toast('Keep at least one set switched on.')}save();render()},
+ostart:newOdd,osee:()=>go('osecret'),ohide:()=>{S.o.told++;go(S.o.told>=S.o.ids.length?'oline':'ohand')},
+oaccuse:v=>{S.o.accused=+v||null;go('oout')},oreveal:()=>{S.o.shown=true;go('oout')},oword:()=>{S.o.wordUp=true;go('oout')},
+oend:v=>{const g=S.o;if(g.won!==null)return;g.won=v==='1';g.ids.forEach(i=>{if(g.won?i===g.faker:i!==g.faker)g.sc[i]+=g.won?2:1});go('oscore')},
 dstart:newGame,ready,useprompt:()=>{cur().ok=true;S.ch.draft=[];S.ch.left=0;go('draw')},reprompt:()=>{cur().prompt=pickDraw();save();render()},
 reveal:()=>{S.ch.at=0;go('reveal')},rprev:()=>{S.ch.at--;go('reveal')},rnext:()=>{if(S.ch.at<rev().steps.length){S.ch.at++;go('reveal')}else go('dend')},rchain:()=>{S.ch.rc++;S.ch.at=0;go('reveal')},
 savepic:()=>savePic(()=>picture(rev()),'pass-the-pencil-'+rev().prompt.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)),
@@ -739,8 +830,8 @@ function boot(d){
   let o=d&&d.players?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past;if(S.dSecs===30)S.dSecs=45}
   if(S.ch&&!S.ch.chains){S.ch=null;S.screen='dset'}
-  if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';if(S.screen==='sdraw')S.screen='shand';
-  if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f)||(['shand','sgather','sshow'].includes(S.screen)&&!S.st))S.screen='home';
+  if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';if(S.screen==='sdraw')S.screen='shand';if(S.screen==='osecret')S.screen='ohand';
+  if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f)||(['shand','sgather','sshow'].includes(S.screen)&&!S.st)||(S.screen[0]==='o'&&S.screen!=='oset'&&!S.o))S.screen='home';
   render();
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
