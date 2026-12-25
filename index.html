@@ -353,7 +353,7 @@ function bindDraw(o){
     if(o.rect){const q=o.rect;o.under(ctx);o.over(ctx);ctx.beginPath();ctx.rect(q.x,q.y,q.w,q.h);ctx.clip();ctx.box=[q.x,q.y,q.w,q.h]}
     paintAll(ctx,c.draft);if(cur)ink(ctx,cur)};redraw();
   const ro=new ResizeObserver(()=>{if(!cv.isConnected){ro.disconnect();return}redraw()});ro.observe(cv);
-  const pt=e=>{const r=cv.getBoundingClientRect(),pr=e.pointerType==='pen'&&e.pressure>0?35+125*e.pressure:100;return[Math.round((vb[0]+(e.clientX-r.left)/r.width*vb[2])*fine)/fine,Math.round((vb[1]+(e.clientY-r.top)/r.height*vb[3])*fine)/fine,Math.round(cur?.e?100:pr)]};
+  const pt=e=>{const r=cv.getBoundingClientRect();return[Math.round((vb[0]+(e.clientX-r.left)/r.width*vb[2])*fine)/fine,Math.round((vb[1]+(e.clientY-r.top)/r.height*vb[3])*fine)/fine,100]};
   const add=e=>{const q=pt(e),p=cur.p,n=p.length;if(n&&Math.hypot(q[0]-p[n-3],q[1]-p[n-2])<3)return;p.push(...q);seg(ctx,cur,p.length/3-1)};
   const end=()=>{if(!cur)return;tail(ctx,cur);c.draft.push(cur);cur=null;pid=null;c.left=T?T.left:0;save();acts()};
   flush=end;
