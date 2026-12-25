@@ -204,7 +204,7 @@ const SLOTS=[
 ['Lone wolf','Fits the category, but nobody else has it.','Point if it fits the category and nobody else wrote it.'],
 ['Dead wrong','Doesn’t fit the category, but someone else writes it too.','Point if it clearly doesn’t fit, and at least one other person wrote the same wrong answer.']];
 const INK=[['#14181c','Black'],['#e5384a','Red'],['#f2a20c','Orange'],['#1f9d55','Green'],['#1769d6','Blue'],['#8a5a34','Brown'],['#f07ab0','Pink'],['#98a4ab','Grey'],['#ffffff','White'],['#ffd91a','Yellow'],['#7ed321','Lime'],['#4cc4f5','Sky blue'],['#8e44d6','Purple'],['#f3c19b','Skin']];
-const RUB=[[22,'Small',10],[60,'Medium',19],[130,'Large',30]];
+const RUB=[[5,'Small',9],[12,'Medium',16],[30,'Large',28]]; /* same widths as the pens */
 const PEN=[[5,'Fine',7],[12,'Medium',14],[30,'Thick',26]];
 const PAPER='#fbfaf5';
 
@@ -345,7 +345,7 @@ function finish(v){
   stopT();const g=S.ch;cur().steps.push({k:describing()?'g':'d',by:who(),v});g.draft=[];g.text='';g.left=0;g.i++;
   if(g.i>=g.order.length){g.rc=0;g.at=0;go('gather')}else go('hand');
 }
-let tool={c:INK[0][0],w:12,r:60,e:false},penSeen=false,penOnly=true,flush=null;
+let tool={c:INK[0][0],w:12,r:12,e:false},penSeen=false,penOnly=true,flush=null;
 /* o: g game state, vb area on show, rect area that can be drawn on, under/over extra painting */
 function bindDraw(o){
   const cv=$('#cv'),c=o.g,vb=o.vb||[0,0,VW,VH],fine=o.vb?2:1;let ctx,cur=null,pid=null,ptype='';
