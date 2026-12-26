@@ -152,7 +152,8 @@ div.stage{width:min(100%,calc((var(--vh,100dvh) - 366px)*var(--ar)))}
 @media(orientation:landscape) and (min-width:900px){.stage.ostage{width:min(calc(100% - 184px),calc((var(--vh,100dvh) - 155px)*1.3333))}}
 .mid .opic{width:min(100%,calc((var(--vh,100dvh) - 470px)*4/3));min-width:240px}
 /* stitched up */
-.tpls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tpls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.tpls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tpl{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:10px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line);text-align:center;-webkit-tap-highlight-color:transparent}
 .tpl svg{height:clamp(130px,20vw,190px);width:100%;margin-bottom:6px}.tpl span{font:400 23px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}.tpl small{color:var(--faint);font-size:14px}
 .tpl[aria-pressed=true]{background:#12303a;box-shadow:inset 0 0 0 3px var(--teal)}.tpl[aria-pressed=true] span{color:var(--tt)}.tpl:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -188,6 +189,7 @@ dialog{border:0;border-radius:14px;background:var(--s1);color:var(--ink);padding
 dialog::backdrop{background:rgba(2,4,6,.75)}
 dialog .row{margin-top:22px}dialog p{margin-top:10px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--s3);padding:12px 18px;border-radius:6px;box-shadow:0 12px 30px rgba(0,0,0,.6);z-index:5;width:max-content;max-width:90vw;pointer-events:none}
+.drawing #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top))}
 </style>
 <main id="app"></main>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><div class="row"><button class="btn" id="dy"></button><button class="btn sec" id="dn">Keep playing</button></div></dialog>
@@ -400,6 +402,7 @@ const PEEK=60;
 const TPL=[
 {id:'fold3',n:'Three folds',h:1600,f:[250,165,480,900,1010],p:[['Head',0,0,1000,480,[]],['Body and arms',0,480,1000,580,[0]],['Legs',0,1060,1000,540,[1]]]},
 {id:'fold4',n:'Classic four',h:1600,f:[230,150,430,800,930],p:[['Head',0,0,1000,430,[]],['Upper body and arms',0,430,1000,420,[0]],['Waist to knees',0,850,1000,380,[1]],['Knees to feet',0,1230,1000,370,[2]]]},
+{id:'halves',n:'Down the middle',h:1600,f:[250,165,480,900,1010],p:[['Left head',0,0,500,480,[]],['Right head',500,0,500,480,[0]],['Left body and arm',0,480,500,580,[0]],['Right body and arm',500,480,500,580,[1,2]],['Left leg',0,1060,500,540,[2]],['Right leg',500,1060,500,540,[3,4]]]},
 {id:'limbs',n:'Arms and legs',h:1600,f:[250,165,520,900,980],p:[['Head',250,0,500,480,[]],['Body',300,480,400,520,[0]],['Left arm',0,480,300,520,[1]],['Right arm',700,480,300,520,[1]],['Left leg',150,1000,350,600,[1]],['Right leg',500,1000,350,600,[1]]]}
 ].map(t=>({...t,p:t.p.map(([n,x,y,w,h,j])=>({n,x,y,w,h,j}))}));
 const TPACKS=[['people','Odd people'],['cheeky','Cheeky'],['magic','Monsters and magic'],['animals','Animals'],['festive','Festive']];
@@ -711,7 +714,7 @@ sset:()=>{const n=S.players.length,t=TPL.find(x=>x.id===S.sTpl)||TPL[1],k=S.sN==
  return `${bar('Stitched Up')}<div class="fld"><b>How is the character cut up?</b><div class="tpls" role="group">${TPL.map(x=>`<button class="tpl" data-a="stpl" data-v="${x.id}" aria-pressed="${x.id===t.id}">${tplSVG(x)}<span>${x.n}</span><small>${x.p.length} pieces</small></button>`).join('')}</div></div>
  <div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
  <div class="fld"><b>Characters</b>${seg3('sN',[[0,'One each'],[1,'Just one']],S.sN)}<span class="small">One each keeps several going round at once, shuffled together.</span></div>
- <div class="fld"><b>Seconds per piece</b>${seg3('sSecs',[[45,45],[60,60],[90,90],[120,120],[0,'No limit']],S.sSecs)}</div>
+ <div class="fld"><b>Minutes per piece</b>${seg3('sSecs',[[60,'1'],[90,'1.5'],[120,'2'],[150,'2.5'],[180,'3'],[0,'No limit']],S.sSecs)}</div>
  <div class="fld"><b>Themes</b>${seg3('sTheme',[[0,'Off'],[1,'On']],S.sTheme)}<span class="small">Gives every character an idea to draw, such as “A vampire at the beach”.</span>${S.sTheme?`<div class="chips" id="tpk">${tChips()}</div><button class="btn sec sm" data-a="golists" data-v="t">Edit your theme lists</button>`:''}</div>
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
  <button class="btn" data-a="sstart" ${n<2?'disabled':''}>Start new game</button>
@@ -849,7 +852,7 @@ app.addEventListener('submit',e=>{e.preventDefault();wakeAudio();const f=e.targe
 /* ---------- start-up: a reload mid-turn goes back to the handover, so nothing leaks ---------- */
 function boot(d){
   let o=d&&d.players?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
-  if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past;if(S.dSecs&&S.dSecs<60)S.dSecs=60;if(['nine','full'].includes(S.sTpl))S.sTpl='limbs';if(S.st&&!TPL.some(t=>t.id===S.st.tpl)){S.st=null;if(['shand','sdraw','sgather','sshow'].includes(S.screen))S.screen='sset'}}
+  if(o&&Array.isArray(o.players)){S={...fresh(),...o};delete S.past;if(S.dSecs&&S.dSecs<60)S.dSecs=60;if(S.sSecs&&S.sSecs<60)S.sSecs=60;if(['nine','full'].includes(S.sTpl))S.sTpl='limbs';if(S.st&&!TPL.some(t=>t.id===S.st.tpl)){S.st=null;if(['shand','sdraw','sgather','sshow'].includes(S.screen))S.screen='sset'}}
   if(S.ch&&!S.ch.chains){S.ch=null;S.screen='dset'}
   if(['draw','guess','prompt'].includes(S.screen))S.screen='hand';if(S.screen==='sdraw')S.screen='shand';if(S.screen==='osecret')S.screen='ohand';
   if(!V[S.screen]||(['hand','gather','reveal','dend'].includes(S.screen)&&!S.ch)||(['cat','write','mark','score'].includes(S.screen)&&!S.f)||(['shand','sgather','sshow'].includes(S.screen)&&!S.st)||(S.screen[0]==='o'&&S.screen!=='oset'&&!S.o))S.screen='home';
