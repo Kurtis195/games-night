@@ -221,7 +221,7 @@ const PAPER='#fbfaf5';
 const KEY='xmas-games-v1',$=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fresh=()=>({screen:'home',players:[],nid:1,packs:{everyday:true,cheeky:true,festive:new Date().getMonth()===11},sound:true,used:[],
- dSecs:60,dN:3,sTpl:'fold4',sN:0,sSecs:60,sTheme:0,sStart:0,st:null,oLaps:2,oPacks:null,o:null,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
+ dSecs:60,dN:3,sTpl:'fold4',sN:0,sSecs:60,sTheme:0,tPacks:null,lk:'p',sStart:0,st:null,oLaps:2,oPacks:null,o:null,dPacks:null,srv:{},pend:[],lid:'personal',ldraft:'',starter:0,ch:null,fSecs:90,fRounds:4,f:null});
 let S=fresh(),dl=null,pic=null;
 const ALONE=!window.claude; /* true on GitHub Pages, false inside Claude */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -235,12 +235,14 @@ function pick(src){
   const x=left[Math.floor(Math.random()*left.length)];S.used.push(x);return x;
 }
 /* Personal lists: srv is the copy last confirmed by the account, pend the changes not saved there yet */
-const merge=(L,o)=>{if(o.del){delete L[o.id];return}const l=L[o.id]=L[o.id]||{name:'My prompts',at:0,items:{}};if(o.p.name)l.name=o.p.name;if(o.p.at)l.at=o.p.at;l.items={...l.items,...o.p.items}};
-function lists(){
-  const L={personal:{name:'My prompts',at:0,items:{}},...JSON.parse(JSON.stringify(S.srv))};S.pend.forEach(o=>merge(L,o));
-  if(!L.personal)L.personal={name:'My prompts',at:0,items:{}};
-  return Object.entries(L).map(([id,l])=>({id,name:l.name,at:id==='personal'?0:l.at||1,items:Object.entries(l.items||{}).filter(x=>x[1]).map(([k,v])=>({k,t:v.t,n:v.n})).sort((a,b)=>b.n-a.n)})).sort((a,b)=>a.at-b.at);
+const kindOf=id=>id==='mythemes'||id[0]==='t'?'t':'p',firstName=id=>id==='mythemes'?'My themes':'My prompts';
+const merge=(L,o)=>{if(o.del){delete L[o.id];return}const l=L[o.id]=L[o.id]||{name:firstName(o.id),at:0,items:{}};if(o.p.name)l.name=o.p.name;if(o.p.at)l.at=o.p.at;l.items={...l.items,...o.p.items}};
+function lists(kind='p'){
+  const L=JSON.parse(JSON.stringify(S.srv)),own=kind==='t'?'mythemes':'personal';S.pend.forEach(o=>merge(L,o));
+  if(!L[own])L[own]={name:firstName(own),at:0,items:{}};
+  return Object.entries(L).filter(([id])=>kindOf(id)===kind).map(([id,l])=>({id,name:l.name,at:id===own?0:l.at||1,items:Object.entries(l.items||{}).filter(x=>x[1]).map(([k,v])=>({k,t:v.t,n:v.n})).sort((a,b)=>b.n-a.n)})).sort((a,b)=>a.at-b.at);
 }
+const isT=()=>S.lk==='t',word=()=>isT()?'theme':'prompt',lOn=()=>isT()?tOn():dOn();
 const dOn=()=>S.dPacks||(S.dPacks={...S.packs,personal:true});
 const pools=()=>{const on=dOn();return[...PACKS.map(p=>[p[0],DRAW[p[0]]]),...lists().map(l=>[l.id,l.items.map(i=>i.t)])].filter(p=>on[p[0]]&&p[1].length)};
 /* every selected category gets an equal chance, so a short personal list still turns up */
@@ -256,7 +258,7 @@ async function flushLists(){
   try{while(S.pend.length){
     const o=S.pend[0],d=col.doc(o.id);
     if(o.del)await d.delete();
-    else try{await d.update(o.p)}catch(e){if(e.code!=='invalid_argument')throw e;if((await d.get()).exists)throw e;await d.set({name:'My prompts',at:0,items:{},...o.p})}
+    else try{await d.update(o.p)}catch(e){if(e.code!=='invalid_argument')throw e;if((await d.get()).exists)throw e;await d.set({name:firstName(o.id),at:0,items:{},...o.p})}
     merge(S.srv,o);S.pend.shift();save();
   }stuck=false}catch(e){stuck=true}
   busy=false;paintLists();
@@ -403,7 +405,26 @@ const TPL=[
 {id:'nine',n:'Hands and hips',h:1600,f:[215,140,450,960,1010],p:[['Head',250,0,500,400,[]],['Chest',300,400,400,340,[0]],['Left arm',0,400,300,340,[1]],['Right arm',700,400,300,340,[1]],['Left hand',0,740,300,300,[2]],['Right hand',700,740,300,300,[3]],['Hips',300,740,400,300,[1]],['Left leg',150,1040,350,560,[6]],['Right leg',500,1040,350,560,[6]]]},
 {id:'full',n:'Head to toe',h:1700,f:[330,150,580,1030,1080],p:[['Hair or hat',250,0,500,250,[]],['Face',250,250,500,280,[0]],['Chest',300,530,400,310,[1]],['Left arm',0,530,300,310,[2]],['Right arm',700,530,300,310,[2]],['Left hand',0,840,300,280,[3]],['Right hand',700,840,300,280,[4]],['Hips',300,840,400,280,[2]],['Left leg',150,1120,350,330,[7]],['Right leg',500,1120,350,330,[7]],['Left foot',150,1450,350,250,[8]],['Right foot',500,1450,350,250,[9]]]}
 ].map(t=>({...t,p:t.p.map(([n,x,y,w,h,j])=>({n,x,y,w,h,j}))}));
-const THEMES=['A terrible superhero','Someone’s ex','The worst flatmate','A royal in disguise','Hungover at a wedding','A supervillain on holiday','The office Christmas party','A pirate on a budget','Your next-door neighbour','A wizard who failed the exam','Off to a festival','An alien trying to blend in','A very posh dog walker','The world’s worst stripper','A zombie on a first date','A retired rock star','Fancy dress gone wrong','A PE teacher','A vampire at the beach','The stag or hen do','A mermaid with a day job','A cowboy who hates horses','A bouncer with a secret','A clown off duty','Half human, half animal','A robot in love','Someone who peaked at school','A knight on casual Friday','The boss at karaoke','A burglar with bad luck'];
+const TPACKS=[['people','Odd people'],['cheeky','Cheeky'],['magic','Monsters and magic'],['animals','Animals'],['festive','Festive']];
+const THEMES={
+people:['The worst flatmate','A royal in disguise','Your next-door neighbour','A very posh dog walker','A retired rock star','A PE teacher','A burglar with bad luck','A cowboy who hates horses','Someone who peaked at school','The office know-it-all','A dad at a barbecue','A traffic warden with a heart','A grumpy lollipop lady','A chef who can’t cook','A tourist with sunburn','A dentist with bad teeth','The oldest swinger in town','A bodybuilder who skips leg day','An overexcited weather presenter','A gran in a motorbike gang','A hairdresser with terrible hair','A caravan enthusiast','An influencer with no followers','A magician whose trick went wrong','The world’s slowest marathon runner','A plumber at a black-tie dinner','A lost hiker','A wedding DJ','An estate agent telling fibs','A toddler running a company','A football fan whose team just lost','A detective who always gets it wrong'],
+cheeky:['Someone’s ex','Hungover at a wedding','The office Christmas party','The world’s worst stripper','Fancy dress gone wrong','The stag or hen do','A bouncer with a secret','The boss at karaoke','A zombie on a first date','The morning after','A terrible dating profile picture','Caught without a towel','A nudist in winter','A life model with stage fright','Dressed by their drunk mates','A burlesque dancer’s first night','Locked out in their pants','The one who took their top off at the disco','A very flirty pensioner','Beer goggles','A spray tan disaster','Walk of shame','A holiday rep on day fourteen','Someone who lost a bet','A mankini model','The mother-in-law on gin','A lifeguard who loves himself','A kebab shop regular','A love rat','Wardrobe malfunction','A romantic novel cover star','Dared to go speed dating'],
+magic:['A terrible superhero','A supervillain on holiday','A wizard who failed the exam','An alien trying to blend in','A vampire at the beach','A mermaid with a day job','A knight on casual Friday','A robot in love','A pirate on a budget','A ghost who’s scared of the dark','A werewolf at the groomer’s','A witch with a hay fever problem','A dragon in human clothes','A troll who works in customer service','A fairy godmother on strike','A mummy coming unwrapped','A genie stuck in a teapot','A cyclops at the optician’s','A time traveller in the wrong year','A skeleton on a diet','A giant in a tiny house','A sea monster on dry land','A gnome with big ambitions','A Viking at yoga','A gladiator with a packed lunch','A space explorer who forgot their trousers','A sorcerer’s useless apprentice','A demon doing the school run','A princess who fights bears','A scarecrow who loves crows'],
+animals:['Half human, half animal','A cat who runs the office','A penguin in the desert','A bear at a job interview','A goose looking for trouble','A sloth in a hurry','A cow on a night out','An octopus with too many hobbies','A flamingo with bad balance','A sheep who’s had enough','A pigeon in a business suit','A crocodile with a sweet tooth','A giraffe in a turtleneck','A hamster bodybuilder','A dog who thinks it’s a person','A squirrel with a gambling habit','A hedgehog on a blind date','An elephant ballet dancer','A frog waiting for a kiss','A lobster on holiday','A raccoon in a heist gang','A chicken superhero','A llama with attitude','A horse at the hairdresser’s','A walrus at the gym','A monkey in charge','A moth in a disco','A seagull after your chips'],
+festive:['Father Christmas on his day off','An elf who’s just been sacked','A snowman in summer','A reindeer with a hangover','The Christmas tree fairy, retired','A turkey in disguise','Someone who ate all the chocolates','A carol singer who can’t sing','An aunt after three sherries','A gingerbread man out for revenge','The worst Christmas jumper ever','A shopping-centre Father Christmas','A sprout superhero','A nativity shepherd who forgot the lines','A penguin in the Christmas panto','A pantomime dame','Asleep by three on Christmas Day','A New Year’s Eve casualty','An abominable snowman on a date','The ghost of Christmas leftovers','A very competitive board gamer','Someone wearing all their presents','A robin with road rage','A Boxing Day bargain hunter']};
+const tOn=()=>S.tPacks||(S.tPacks={people:true,cheeky:true,magic:true,animals:true,festive:new Date().getMonth()===11,mythemes:true});
+const tPools=()=>{const on=tOn();return[...TPACKS.map(p=>[p[0],THEMES[p[0]]]),...lists('t').map(l=>[l.id,l.items.map(i=>i.t)])].filter(p=>on[p[0]]&&p[1].length)};
+/* like the prompts: every set has an equal chance, and nothing repeats until it has all been used */
+function pickThemes(k){
+  const all=tPools(),out=[];
+  while(out.length<k){
+    const un=()=>all.map(p=>p[1].filter(x=>!S.used.includes('t:'+x)&&!out.includes(x))).filter(p=>p.length);
+    let c=un();if(!c.length){const f=new Set(all.flatMap(p=>p[1]).map(x=>'t:'+x));S.used=S.used.filter(x=>!f.has(x));c=un()}
+    if(!c.length)c=all.map(p=>p[1]);
+    const p=c[Math.floor(Math.random()*c.length)],x=p[Math.floor(Math.random()*p.length)];S.used.push('t:'+x);out.push(x);
+  }
+  return out;
+}
 const tplOf=()=>TPL.find(t=>t.id===(S.st?.tpl||S.sTpl))||TPL[1];
 const sTurn=()=>S.st.plan[S.st.i],sWho=()=>S.st.order[S.st.i],sChar=()=>S.st.chars[sTurn()[0]],sName=id=>S.st.names[id]||'Someone';
 /* the part of piece a that piece b gets to see: [x,y,w,h,side of a] */
@@ -438,10 +459,11 @@ function stitchPlan(n,k,t){
   return best;
 }
 function newStitch(){
+  if(S.sTheme&&!tPools().length)return toast('Pick at least one theme set that has themes in it.');
   const n=S.players.length,sig=S.players.map(p=>p.id).join(),t=TPL.find(x=>x.id===S.sTpl)||TPL[1],k=S.sN===1?1:n;
   const st=S.screen==='sshow'&&S.st?.sig===sig?S.sStart%n:Math.floor(Math.random()*n);
-  const plan=stitchPlan(n,k,t),names={},th=mix([...THEMES]);S.players.forEach(p=>names[p.id]=p.name);
-  S.st={names,sig,tpl:t.id,order:plan.map((_,u)=>S.players[(st+u)%n].id),plan,i:0,chars:Array.from({length:k},(_,i)=>({theme:S.sTheme?th[i%th.length]:'',by:{},ink:{}})),draft:[],left:0,rc:0,at:0};
+  const plan=stitchPlan(n,k,t),names={},th=S.sTheme?pickThemes(k):[];S.players.forEach(p=>names[p.id]=p.name);
+  S.st={names,sig,tpl:t.id,order:plan.map((_,u)=>S.players[(st+u)%n].id),plan,i:0,chars:Array.from({length:k},(_,i)=>({theme:th[i]||'',by:{},ink:{}})),draft:[],left:0,rc:0,at:0};
   S.sStart=(st+1)%n;go('shand');
 }
 function stitched(v){
@@ -587,11 +609,12 @@ function rosterHTML(){return `<div class="fld"><b>Who’s playing? Add names in 
 const packsHTML=()=>`<div class="fld"><b>Prompts</b><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${PACKS.map(([k,l])=>`<button class="chip" data-a="pack" data-v="${k}" aria-pressed="${!!S.packs[k]}">${l}</button>`).join('')}</div><span class="small">Cheeky is for adults. Turn it off if Grandma’s watching.</span></div>
 <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>`;
 const dChips=()=>{const on=dOn();return [...PACKS.map(([k,l])=>[k,l,DRAW[k].length]),...lists().map(l=>[l.id,l.name,l.items.length])].map(([k,l,n])=>`<button class="chip" data-a="dpack" data-v="${esc(k)}" aria-pressed="${!!on[k]}"><span>${esc(l)} <small>${n}</small></span></button>`).join('')};
-const lRows=()=>lists().map(l=>`<li><span>${esc(l.name)}</span><small class="small">${l.items.length} prompt${l.items.length===1?'':'s'}</small><button class="btn sec sm" data-a="ledit" data-v="${esc(l.id)}">Open</button></li>`).join('');
-const curL=()=>lists().find(l=>l.id===S.lid);
-const pRows=()=>{const l=curL();return l&&l.items.length?l.items.map(i=>`<li><span>${esc(i.t)}</span><button class="ib" data-a="prm" data-v="${esc(i.k)}" aria-label="Remove ${esc(i.t)}">${X}</button></li>`).join(''):'<li><p>Nothing here yet. Add your first prompts.</p></li>'};
+const tChips=()=>{const on=tOn();return [...TPACKS.map(([k,l])=>[k,l,THEMES[k].length]),...lists('t').map(l=>[l.id,l.name,l.items.length])].map(([k,l,n])=>`<button class="chip" data-a="tpack" data-v="${esc(k)}" aria-pressed="${!!on[k]}"><span>${esc(l)} <small>${n}</small></span></button>`).join('')};
+const lRows=()=>lists(S.lk).map(l=>`<li><span>${esc(l.name)}</span><small class="small">${l.items.length} ${word()}${l.items.length===1?'':'s'}</small><button class="btn sec sm" data-a="ledit" data-v="${esc(l.id)}">Open</button></li>`).join('');
+const curL=()=>lists(S.lk).find(l=>l.id===S.lid);
+const pRows=()=>{const l=curL();return l&&l.items.length?l.items.map(i=>`<li><span>${esc(i.t)}</span><button class="ib" data-a="prm" data-v="${esc(i.k)}" aria-label="Remove ${esc(i.t)}">${X}</button></li>`).join(''):'<li><p>Nothing here yet. Add your first ones.</p></li>'};
 const saved=()=>ALONE?'Saved on this device only. To move a list, copy it here and paste it into a list on the other device.':col&&!stuck?'Saved to your account, so these lists appear wherever you open this page.':'Saved on this device for now. They’ll move to your account when it can be reached.';
-function paintLists(){const q=(i,h)=>{const e=$(i);if(e)e.innerHTML=h};q('#dpk',dChips());q('#lrows',lRows());const l=curL();if(S.screen==='ledit'){if(!l)return go('lists');q('#prows',pRows());$('#pcount').textContent=l.items.length;const t=$('#lt');if(t)t.textContent=l.name}const n=$('#lsaved');if(n)n.textContent=saved()}
+function paintLists(){const q=(i,h)=>{const e=$(i);if(e)e.innerHTML=h};q('#dpk',dChips());q('#tpk',tChips());q('#lrows',lRows());const l=curL();if(S.screen==='ledit'){if(!l)return go('lists');q('#prows',pRows());$('#pcount').textContent=l.items.length;const t=$('#lt');if(t)t.textContent=l.name}const n=$('#lsaved');if(n)n.textContent=saved()}
 /* ---------- typing without a real text box ----------
    With an Apple Pencil about, iPadOS treats taps near a real text box as handwriting (Scribble), which delays or swallows them.
    So on iPads every text box is swapped for one drawn by the game, with its own cursor and keyboard. */
@@ -692,7 +715,7 @@ sset:()=>{const n=S.players.length,t=TPL.find(x=>x.id===S.sTpl)||TPL[1],k=S.sN==
  <div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
  <div class="fld"><b>Characters</b>${seg3('sN',[[0,'One each'],[1,'Just one']],S.sN)}<span class="small">One each keeps several going round at once, shuffled together.</span></div>
  <div class="fld"><b>Seconds per piece</b>${seg3('sSecs',[[45,45],[60,60],[90,90],[120,120],[0,'No limit']],S.sSecs)}</div>
- <div class="fld"><b>Themes</b>${seg3('sTheme',[[0,'Off'],[1,'On']],S.sTheme)}<span class="small">Gives every character an idea to draw, such as “A vampire at the beach”.</span></div>
+ <div class="fld"><b>Themes</b>${seg3('sTheme',[[0,'Off'],[1,'On']],S.sTheme)}<span class="small">Gives every character an idea to draw, such as “A vampire at the beach”.</span>${S.sTheme?`<div class="chips" id="tpk">${tChips()}</div><button class="btn sec sm" data-a="golists" data-v="t">Edit your theme lists</button>`:''}</div>
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
  <button class="btn" data-a="sstart" ${n<2?'disabled':''}>Start new game</button>
  ${n<2?'<p class="warn">Add at least two players.</p>':`<p class="small">${u} turns in all, ${u%n?`${Math.floor(u/n)} or ${Math.ceil(u/n)}`:u/n} each.${S.sSecs?` About ${Math.ceil(u*(S.sSecs+15)/60)} minutes if everyone uses their full time.`:''}</p>`}</div></div>`},
@@ -704,8 +727,8 @@ sdraw:()=>{const t=tplOf(),[,i]=sTurn(),ch=sChar(),a=t.p[i],v=viewOf(t,i,ch.ink)
 sgather:()=>`${bar('All stitched up')}<div class="mid"><p>${S.st.chars.length>1?`${S.st.chars.length} characters to unfold. `:''}Prop the iPad up where everyone can see</p><h1 tabindex="-1" class="gt">Gather round</h1><button class="btn" data-a="sreveal">Start unfolding</button></div>`,
 sshow:()=>{const g=S.st,t=tplOf(),ch=g.chars[g.rc],P=t.p.length,all=g.at>=P,m=g.chars.length,more=g.rc<m-1,seq=foldOrder(t),i=seq[g.at-1];
  return `${bar(m>1?`Character ${g.rc+1} of ${m}`:'The unfolding',!(all&&!more))}<div class="unfold"><canvas id="chr" style="--ar:${1000/t.h}" role="img" aria-label="The character so far"></canvas><div class="mid">${all?`<p>${ch.theme?esc(ch.theme):'Isn’t it beautiful?'}</p><h1 tabindex="-1" class="gt">Stitched up</h1><ul class="cred">${seq.map(q=>`<li><span>${t.p[q].n}</span><b>${esc(sName(ch.by[q]))}</b></li>`).join('')}</ul>`:g.at?`<p>${esc(sName(ch.by[i]))} drew the</p><h1 tabindex="-1">${t.p[i].n}</h1>`:`<p>${ch.theme?'The theme was':'Ready?'}</p><h1 tabindex="-1">${ch.theme?esc(ch.theme):'Who is it?'}</h1>`}<div class="foot">${all?`${more?'<button class="btn" data-a="snextc">Next character</button>':`<button class="btn" data-a="sstart" ${S.players.length<2?'disabled':''}>Play another round</button>`}<button class="btn sec" data-a="ssave" id="sp" ${dl||ALONE?'':'hidden'}>${ALONE?'Save or share':'Save as picture'}</button>`:'<button class="btn" data-a="sunfold">Unfold</button><button class="btn sec" data-a="sallof">Show it all</button>'}</div></div></div>`},
-lists:()=>`${bar('Pass the Pencil')}<div class="setup"><div class="col"><h2>Your lists</h2><p>Keep one for each group of friends, then choose which to play with. Whoever writes a list will know what’s in it.</p><ul class="names" id="lrows">${lRows()}</ul></div><div class="col"><form class="fld" data-f="newlist"><b>New list</b><div class="add"><input class="inp" id="ln" maxlength="24" autocomplete="off" autocapitalize="words" placeholder="Uni friends" aria-label="List name"><button class="btn sm" style="min-height:54px">Create</button></div></form><p class="small" id="lsaved">${saved()}</p></div></div>`,
-ledit:()=>{const l=curL()||lists()[0];return `${bar('Your lists')}<div class="setup"><div class="col"><h2 id="lt">${esc(l.name)}</h2><form class="fld" data-f="addp"><b>Add prompts, one per line</b><textarea class="inp" id="pt" rows="6" placeholder="That time in Magaluf&#10;Dave’s driving&#10;The caravan incident">${esc(S.ldraft)}</textarea><button class="btn">Add to list</button></form>${l.id==='personal'?'':`<form class="fld" data-f="rename"><b>Rename list</b><div class="add"><input class="inp" id="rn" maxlength="24" autocomplete="off" value="${esc(l.name)}" aria-label="List name"><button class="btn sec sm" style="min-height:54px">Rename</button></div></form><button class="btn sec sm" data-a="ldel">Delete this list</button>`}<p class="small" id="lsaved">${saved()}</p></div><div class="col"><div class="row" style="justify-content:space-between"><h3>Prompts <span class="gt" id="pcount">${l.items.length}</span></h3><button class="btn sec sm" data-a="lcopy">Copy list</button></div><ul class="names" id="prows">${pRows()}</ul></div></div>`},
+lists:()=>`${bar(isT()?'Stitched Up':'Pass the Pencil')}<div class="setup"><div class="col"><h2>Your ${word()} lists</h2><p>Keep one for each group of friends, then choose which to play with. Whoever writes a list will know what’s in it.</p><ul class="names" id="lrows">${lRows()}</ul></div><div class="col"><form class="fld" data-f="newlist"><b>New list</b><div class="add"><input class="inp" id="ln" maxlength="24" autocomplete="off" autocapitalize="words" placeholder="Uni friends" aria-label="List name"><button class="btn sm" style="min-height:54px">Create</button></div></form><p class="small" id="lsaved">${saved()}</p></div></div>`,
+ledit:()=>{const l=curL()||lists(S.lk)[0];return `${bar(`Your ${word()} lists`)}<div class="setup"><div class="col"><h2 id="lt">${esc(l.name)}</h2><form class="fld" data-f="addp"><b>Add ${word()}s, one per line</b><textarea class="inp" id="pt" rows="6" placeholder="${isT()?'Dave at the gym&#10;Our old maths teacher&#10;Mum on holiday':'That time in Magaluf&#10;Dave’s driving&#10;The caravan incident'}">${esc(S.ldraft)}</textarea><button class="btn">Add to list</button></form>${['personal','mythemes'].includes(l.id)?'':`<form class="fld" data-f="rename"><b>Rename list</b><div class="add"><input class="inp" id="rn" maxlength="24" autocomplete="off" value="${esc(l.name)}" aria-label="List name"><button class="btn sec sm" style="min-height:54px">Rename</button></div></form><button class="btn sec sm" data-a="ldel">Delete this list</button>`}<p class="small" id="lsaved">${saved()}</p></div><div class="col"><div class="row" style="justify-content:space-between"><h3>${isT()?'Themes':'Prompts'} <span class="gt" id="pcount">${l.items.length}</span></h3><button class="btn sec sm" data-a="lcopy">Copy list</button></div><ul class="names" id="prows">${pRows()}</ul></div></div>`},
 home:()=>`${LIGHTS}<h1 tabindex="-1">Games <span class="gt">night</span></h1>
 <div class="games"><section class="game">${ART1}<h2>Pass the Pencil</h2><p>Draw it, pass it, describe it, regret it. One iPad and one Pencil go round the room.</p><button class="btn" data-a="go" data-v="dset">Play</button></section>
 <section class="game">${ART2}<h2>Four Ways</h2><p>One category, four answers on paper. Follow the crowd, then lose it.</p><button class="btn" data-a="go" data-v="fset">Play</button></section>
@@ -715,7 +738,7 @@ dset:()=>{const n=S.players.length,t=turnsFor();
  return `${bar('Pass the Pencil')}<div class="setup"><div class="col">${rosterHTML()}</div><div class="col">
  <div class="fld"><b>Seconds per turn</b>${seg3('dSecs',[[45,45],[60,60],[90,90],[120,120],[0,'No limit']],S.dSecs)}</div>
  <div class="fld"><b>Prompts going round at once</b>${seg3('dN',[1,2,3,4,5,6].map(x=>[x,x]),S.dN)}<span class="small">They’re shuffled together, and nobody gets the same one twice.</span></div>
- <div class="fld"><b>Prompt categories</b><div class="chips" id="dpk">${dChips()}</div><button class="btn sec sm" data-a="go" data-v="lists">Edit your lists</button></div>
+ <div class="fld"><b>Prompt categories</b><div class="chips" id="dpk">${dChips()}</div><button class="btn sec sm" data-a="golists" data-v="p">Edit your lists</button></div>
  <div class="fld"><b>Sound</b>${seg3('sound',[[true,'On'],[false,'Off']],S.sound)}</div>
  <button class="btn" data-a="dstart" ${n<3?'disabled':''}>Start new game</button>
  ${n<3?'<p class="warn">Add at least three players.</p>':`<p class="small">The first player is picked at random. ${t} turns in all, ${S.dN} each.${S.dSecs?` About ${Math.ceil(t*(S.dSecs+15)/60)} minutes if everyone uses their full time.`:''}</p>`}
@@ -783,16 +806,17 @@ async function savePic(make,file){const b=$('#sp');b.disabled=true;const filenam
     else{const f=new File([data],filename,{type:'image/png'});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}}
   }catch(e){if(e.name!=='AbortError')toast('The picture wasn’t saved. Try again.')}b.disabled=false}
 const A={
-go:v=>go(v),home:()=>go(S.screen==='oset'?'home':S.screen==='oscore'?'oset':S.screen==='sset'?'home':S.screen==='sshow'||S.screen==='sgather'?'sset':S.screen==='ledit'?'lists':S.screen==='dset'||S.screen==='fset'||S.screen==='score'?'home':'dset'),
+go:v=>go(v),home:()=>go(S.screen==='lists'?(isT()?'sset':'dset'):S.screen==='oset'?'home':S.screen==='oscore'?'oset':S.screen==='sset'?'home':S.screen==='sshow'||S.screen==='sgather'?'sset':S.screen==='ledit'?'lists':S.screen==='dset'||S.screen==='fset'||S.screen==='score'?'home':'dset'),
 quit:()=>{if(S.screen[0]==='o')return ask('End this game?','This drawing and the scores will be lost.','End game',()=>{S.o=null;go('oset')});if(S.screen[0]==='s'&&S.st&&S.screen!=='score')return ask('End this game?','These drawings will be lost.','End game',()=>{S.st=null;go('sset')});const d=['hand','prompt','reveal','dend'].includes(S.screen);ask('End this game?',d?'These drawings and descriptions will be lost.':'The scores so far will be lost.','End game',()=>{if(d){S.ch=null;go('dset')}else{S.f=null;go('fset')}})},
 set:(v,b)=>{const k=b.dataset.k;S[k]=k==='sound'?v==='true':+v;save();render()},
 pack:v=>{S.packs[v]=!S.packs[v];if(!PACKS.some(p=>S.packs[p[0]])){S.packs[v]=true;toast('Keep at least one set switched on.')}save();render()},
 rm:v=>{S.players=S.players.filter(p=>p.id!==+v);S.starter=0;save();render()},
 up:v=>{const i=S.players.findIndex(p=>p.id===+v);if(i>0){[S.players[i-1],S.players[i]]=[S.players[i],S.players[i-1]];save();render()}},
+golists:v=>{S.lk=v;S.lid=v==='t'?'mythemes':'personal';go('lists')},tpack:v=>{const on=tOn();on[v]=!on[v];save();$('#tpk').innerHTML=tChips()},
 dpack:v=>{const on=dOn();on[v]=!on[v];save();$('#dpk').innerHTML=dChips()},
 ledit:v=>{S.lid=v;S.ldraft='';go('ledit')},prm:v=>{change({id:S.lid,p:{items:{[v]:null}}});paintLists()},
 lcopy:async()=>{const l=curL();if(!l.items.length)return toast('There’s nothing to copy yet.');try{await navigator.clipboard.writeText([...l.items].reverse().map(i=>i.t).join('\n'));toast(`Copied ${l.items.length}. Paste into any list to add them.`)}catch(e){toast('This device wouldn’t allow copying.')}},
-ldel:()=>ask('Delete this list?',`“${curL().name}” and its ${curL().items.length} prompts will be gone for good.`,'Delete',()=>{const id=S.lid;delete dOn()[id];S.lid='personal';S.screen='lists';change({id,del:1});go('lists')},'Keep it'),
+ldel:()=>ask('Delete this list?',`“${curL().name}” and its ${curL().items.length} ${word()}s will be gone for good.`,'Delete',()=>{const id=S.lid;delete lOn()[id];S.lid=isT()?'mythemes':'personal';S.screen='lists';change({id,del:1});go('lists')},'Keep it'),
 stpl:v=>{S.sTpl=v;save();render()},sstart:newStitch,sready:()=>go('sdraw'),sreveal:()=>{S.st.at=0;go('sshow')},
 sunfold:()=>{S.st.at++;go('sshow')},sallof:()=>{S.st.at=tplOf().p.length;skipAnim=true;go('sshow')},snextc:()=>{S.st.rc++;S.st.at=0;go('sshow')},
 ssave:()=>savePic(()=>charPicture(S.st.chars[S.st.rc]),'stitched-up'),
@@ -816,11 +840,11 @@ app.addEventListener('input',e=>{if(e.target.id==='pt'){S.ldraft=e.target.value;
 app.addEventListener('submit',e=>{e.preventDefault();wakeAudio();const f=e.target.dataset.f;
   if(f==='add'){const v=$('#nm').value.trim();if(!v)return;if(S.players.length>=12)return toast('Twelve players is the limit.');if(S.players.some(p=>p.name.toLowerCase()===v.toLowerCase()))return toast('That name’s taken. Add an initial.');S.players.push({id:S.nid++,name:v});save();render();$('#nm').focus()}
   if(f==='guess'){const v=$('#gs').value.trim();v?finish(v):toast('Write something, anything.')}
-  if(f==='newlist'){const v=$('#ln').value.trim();if(!v)return toast('Give the list a name.');if([...PACKS.map(p=>p[1]),...lists().map(l=>l.name)].some(n=>n.toLowerCase()===v.toLowerCase()))return toast('You already have a list called that.');const id='l'+newId();dOn()[id]=true;change({id,p:{name:v,at:Date.now(),items:{}}});S.lid=id;S.ldraft='';go('ledit');$('#pt').focus()}
+  if(f==='newlist'){const v=$('#ln').value.trim();if(!v)return toast('Give the list a name.');if([...(isT()?TPACKS:PACKS).map(p=>p[1]),...lists(S.lk).map(l=>l.name)].some(n=>n.toLowerCase()===v.toLowerCase()))return toast('You already have a list called that.');const id=(isT()?'t':'l')+newId();lOn()[id]=true;change({id,p:{name:v,at:Date.now(),items:{}}});S.lid=id;S.ldraft='';go('ledit');$('#pt').focus()}
   if(f==='rename'){const v=$('#rn').value.trim();if(!v)return toast('Give the list a name.');change({id:S.lid,p:{name:v}});paintLists();toast('Renamed.')}
   if(f==='addp'){const l=curL(),have=new Set(l.items.map(i=>i.t.toLowerCase())),items={};let n=0,dup=0;
     $('#pt').value.split('\n').map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').trim().slice(0,80)).filter(Boolean).forEach(t=>{if(have.has(t.toLowerCase())){dup++;return}have.add(t.toLowerCase());items['p'+newId()+n]={t,n:Date.now()+n/1000};n++});
-    if(!n)return toast(dup?'Those are already in the list.':'Type a prompt first.');
+    if(!n)return toast(dup?'Those are already in the list.':`Type a ${word()} first.`);
     if(l.items.length+n>1000)return toast('That’s too many for one list. The limit is 1,000.');
     change({id:l.id,p:{items}});S.ldraft='';$('#pt').value='';save();paintLists();toast(`Added ${n}${dup?`, skipped ${dup} already there`:''}.`)}
 });
