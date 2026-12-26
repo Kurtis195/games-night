@@ -162,7 +162,7 @@ div.stage{width:min(100%,calc((var(--vh,100dvh) - 366px)*var(--ar)))}
 div.stage{position:relative;overflow:hidden}div.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .band{position:absolute;pointer-events:none;display:grid;place-items:center;background:repeating-linear-gradient(135deg,rgba(34,211,182,.26) 0 7px,rgba(34,211,182,.08) 7px 16px);outline:2px dashed #0e8f86;outline-offset:-2px}
 .band span{font:600 13px/1 Inter,sans-serif;color:#064c47;background:rgba(251,250,245,.82);padding:3px 7px;border-radius:4px;white-space:nowrap}
-.band.l span,.band.r span{writing-mode:vertical-rl}.band.b{place-items:center end;padding-right:6px}.band.t{place-items:center end;padding-right:6px}
+.band.l span,.band.r span{writing-mode:vertical-rl}.band.l span,.band.r span{padding:5px 1px}.band.b{place-items:center end;padding-right:6px}.band.t{place-items:center end;padding-right:6px}
 .unfold{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;justify-items:center}
 .unfold canvas{display:block;border-radius:8px;background:var(--paper);aspect-ratio:var(--ar);width:min(52vw,calc((var(--vh,100dvh) - 130px)*var(--ar)))}
 .unfold .mid{gap:16px}.unfold h1{font-size:clamp(38px,6vw,76px)}
@@ -382,7 +382,7 @@ function bindDraw(o){
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   const acts=()=>{$('#undo').disabled=!c.draft.length;$('#clear').disabled=!c.draft.length};acts();
   $('#undo').onclick=()=>{c.draft.pop();redraw();save();acts()};
-  $('#clear').onclick=()=>{if(c.draft.length&&!c.draft[c.draft.length-1].x){c.draft.push({x:1});redraw();save();toast('Cleared. Undo brings it back.')}};
+  $('#clear').onclick=()=>{if(c.draft.length&&!c.draft[c.draft.length-1].x)ask('Clear your drawing?','Everything you’ve drawn this turn will go. The clock is paused.','Clear it',()=>{if(!cv.isConnected)return;c.draft.push({x:1});redraw();save();acts();toast('Cleared. Undo brings it back.')},'Keep it')};
   $('#fing').onclick=e=>{penOnly=!penOnly;e.target.textContent=penOnly?'Allow fingers':'Pencil only'};
   const marks=()=>{document.querySelectorAll('[data-ink]').forEach(b=>b.setAttribute('aria-pressed',!tool.e&&b.dataset.ink===tool.c));document.querySelectorAll('[data-pen]').forEach(b=>b.setAttribute('aria-pressed',!tool.e&&+b.dataset.pen===tool.w));document.querySelectorAll('[data-rub]').forEach(b=>b.setAttribute('aria-pressed',tool.e&&+b.dataset.rub===tool.r))};marks();
   document.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{tool.c=b.dataset.ink;tool.e=false;marks()});
@@ -397,14 +397,14 @@ const barHTML=()=>S.dSecs?'<div class="tb"><i id="ti"></i></div>':'';
 
 /* ---------- Stitched Up: one character, drawn in pieces nobody else can see ----------
    Every piece is a rectangle in one tall character space, 1000 wide. "j" lists the earlier pieces it joins.
-   Where two pieces join, a strip PEEK deep of the first drawing is shown to whoever draws the second. */
+   Where two pieces join, a strip of the first drawing (PEEK deep, or slimmer for halves, whose pieces are shown larger) is shown to whoever draws the second. */
 const PEEK=60;
 const TPL=[
 {id:'fold3',n:'Three folds',h:1600,f:[250,165,480,900,1010],p:[['Head',0,0,1000,480,[]],['Body and arms',0,480,1000,580,[0]],['Legs',0,1060,1000,540,[1]]]},
 {id:'fold4',n:'Classic four',h:1600,f:[230,150,430,800,930],p:[['Head',0,0,1000,430,[]],['Upper body and arms',0,430,1000,420,[0]],['Waist to knees',0,850,1000,380,[1]],['Knees to feet',0,1230,1000,370,[2]]]},
 {id:'halves',n:'Down the middle',h:1600,f:[250,165,480,900,1010],p:[['Left head',0,0,500,480,[]],['Right head',500,0,500,480,[0]],['Left body and arm',0,480,500,580,[0]],['Right body and arm',500,480,500,580,[1,2]],['Left leg',0,1060,500,540,[2]],['Right leg',500,1060,500,540,[3,4]]]},
 {id:'limbs',n:'Arms and legs',h:1600,f:[250,165,520,900,980],p:[['Head',250,0,500,480,[]],['Body',300,480,400,520,[0]],['Left arm',0,480,300,520,[1]],['Right arm',700,480,300,520,[1]],['Left leg',150,1000,350,600,[1]],['Right leg',500,1000,350,600,[1]]]}
-].map(t=>({...t,p:t.p.map(([n,x,y,w,h,j])=>({n,x,y,w,h,j}))}));
+].map(t=>({...t,p:t.p.map(([n,x,y,w,h,j])=>({n,x,y,w,h,j,down:t.id==='halves'?36:PEEK,side:t.id==='halves'?(y?20:14):PEEK}))}));
 const TPACKS=[['people','Odd people'],['cheeky','Cheeky'],['magic','Monsters and magic'],['animals','Animals'],['festive','Festive']];
 const THEMES={
 people:['The worst flatmate','A royal in disguise','Your next-door neighbour','A very posh dog walker','A retired rock star','A PE teacher','A burglar with bad luck','A cowboy who hates horses','Someone who peaked at school','The office know-it-all','A dad at a barbecue','A traffic warden with a heart','A grumpy lollipop lady','A chef who can’t cook','A tourist with sunburn','A dentist with bad teeth','The oldest swinger in town','A bodybuilder who skips leg day','An overexcited weather presenter','A gran in a motorbike gang','A hairdresser with terrible hair','A caravan enthusiast','An influencer with no followers','A magician whose trick went wrong','The world’s slowest marathon runner','A plumber at a black-tie dinner','A lost hiker','A wedding DJ','An estate agent telling fibs','A toddler running a company','A football fan whose team just lost','A detective who always gets it wrong'],
@@ -430,10 +430,11 @@ const sTurn=()=>S.st.plan[S.st.i],sWho=()=>S.st.order[S.st.i],sChar=()=>S.st.cha
 /* the part of piece a that piece b gets to see: [x,y,w,h,side of a] */
 function strip(a,b){
   const x=Math.max(a.x,b.x),r=Math.min(a.x+a.w,b.x+b.w),y=Math.max(a.y,b.y),d=Math.min(a.y+a.h,b.y+b.h);
-  if(b.y===a.y+a.h)return[x,b.y-PEEK,r-x,PEEK,'b'];
-  if(a.y===b.y+b.h)return[x,a.y,r-x,PEEK,'t'];
-  if(b.x===a.x+a.w)return[b.x-PEEK,y,PEEK,d-y,'r'];
-  return[a.x,y,PEEK,d-y,'l'];
+  const v=a.down,h=Math.min(a.side,b.side);
+  if(b.y===a.y+a.h)return[x,b.y-v,r-x,v,'b'];
+  if(a.y===b.y+b.h)return[x,a.y,r-x,v,'t'];
+  if(b.x===a.x+a.w)return[b.x-h,y,h,d-y,'r'];
+  return[a.x,y,h,d-y,'l'];
 }
 const joins=(t,i)=>t.p.map((q,k)=>k).filter(k=>t.p[i].j.includes(k)||t.p[k].j.includes(i));
 /* what this piece can see already, and what it passes on */
